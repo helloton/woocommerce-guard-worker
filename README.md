@@ -1,0 +1,55 @@
+# WooCommerce Guard Worker
+
+[![CI](https://github.com/helloton/woocommerce-guard-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/helloton/woocommerce-guard-worker/actions/workflows/ci.yml)
+
+A Cloudflare Worker that stops dangerous requests and abnormal orders before they reach WooCommerce.
+One Worker protects every store in a Cloudflare account, and it is built to fit the Workers Free plan.
+
+## What it does
+
+The Cloudflare WAF sees addresses and headers. This Worker also reads what is inside a form, so it can stop:
+
+| Kind              | Examples                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Slider Revolution, Duplicator        |
+| Permission tricks | REST API through a form, method override, sign-up as administrator                       |
+| Attack text       | Script and SQL injection, path traversal, PHP code, serialized objects, also when hidden |
+| Uploads           | Files that can run on the server, file types that the store does not want                |
+| Abnormal orders   | Orders that skip the checkout page, wrong quantities, links in names                     |
+| Floods            | Too many orders or forms per minute from one visitor                                     |
+
+Customers, search engines, payment gateways and store staff are not affected. When the Worker fails or the daily quota
+runs out, requests go straight to the store.
+
+## Quick start
+
+```bash
+npm install
+npm test        # all tests in the real Workers runtime, fails below 100% coverage
+npm run lint    # code style
+npm run dev     # local preview
+```
+
+Every push to `main` is tested and deployed by Cloudflare. See [Operations](docs/operations.md).
+
+## Documentation
+
+- [Configuration](docs/configuration.md): add a store, all settings, routes and quota
+- [Rules](docs/rules.md): the built-in rules and how to write your own
+- [Architecture](docs/architecture.md): how a request is checked, and why it is built this way
+- [Operations](docs/operations.md): deployment, logs, false alarms, rollback
+
+## Project structure
+
+```text
+src/
+  index.js            Entry point: passes page views, checks everything else, writes the log
+  config/             Default settings, rules, messages, and how to recognise orders and payments
+  engine/             Rule language, settings per store, and the loop that runs the rules
+  request/            Reads forms, JSON and uploads the way PHP does
+  checks/             Limits per minute, and confirmation of store staff
+  response/           The reply that a visitor gets
+test/                 One file per topic, with a stand-in for WordPress in test/support
+docs/                 Guides
+wrangler.jsonc        Worker configuration
+```
