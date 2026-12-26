@@ -16,8 +16,10 @@ on when the quota is used up. The Worker has no second copy of these checks.
 
 Set this up in the zone of a store before the Worker:
 
-1. **Unwanted bots**, by verified bot category. Search engines and wanted assistants are left out by name.
-2. **wp-admin, wp-login.php and webmail** from countries without staff, and the REST API for accounts.
+1. **Unwanted bots**, by verified bot category. Search engines and wanted assistants are left out by name, except on the
+   pages with the order of a customer: `/order-received/`, `/order-pay/` and `/view-order/`.
+2. **wp-admin, wp-login.php and webmail** from countries without staff, and every list of account names: the REST API,
+   `?author=`, `/wp-sitemap-users-*.xml` and `/author-sitemap.xml`.
 3. **Known holes**: PHP files outside of wp-admin, backups and settings files, forms sent to static folders, and requests
    that no browser sends:
 
