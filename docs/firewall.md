@@ -26,12 +26,18 @@ Set this up in the zone of a store before the Worker:
    ```text
    http.request.uri.path.extension in {"bak" "env" "sql" "zip"} or
    (http.request.method eq "POST" and starts_with(http.request.uri.path, "/wp-content/")) or
-   (http.request.uri.path wildcard "*/wp-json/batch/*" and not http.cookie contains "wordpress_logged_in_") or
    (http.request.method in {"GET" "HEAD"} and any(http.request.headers["content-length"][*] ne "0")) or
-   any(lower(http.request.headers.names[*])[*] in {"x-http-method-override" "x-wcpay-platform-checkout-user"})
+   any(lower(http.request.headers.names[*])[*] eq "x-wcpay-platform-checkout-user") or
+   (not http.cookie contains "wordpress_logged_in_" and (
+     http.request.uri.path wildcard "*/wp-json/batch/*" or
+     http.request.uri.path wildcard "*/wp-json/sliderrevolution/*" or
+     url_decode(http.request.uri, "r") wildcard "*page=postman*" or
+     any(lower(http.request.headers.names[*])[*] eq "x-http-method-override")))
    ```
 
-   A stock system that hides its method needs an exception for `/wp-json/wc/`.
+   The last group needs a login cookie, because the editors of WordPress, WooCommerce and Slider Revolution send such
+   requests. A cookie can be faked, so the Worker checks these addresses again and asks WordPress whether the login is
+   real. A stock system that hides its method in `X-HTTP-Method-Override` needs an exception for `/wp-json/wc/`.
 
 4. **Attack text in the address.** `url_decode` with `"r"` removes every layer of encoding, so one pattern is enough:
 

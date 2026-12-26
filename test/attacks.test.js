@@ -1,10 +1,11 @@
 /** Requests that must never reach WooCommerce */
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
-import { AJAX, CUSTOMER, expectPass, expectStop, log, send, wordpress } from './support/store.js';
+import { AJAX, CUSTOMER, MEMBER, expectPass, expectStop, log, send, wordpress } from './support/store.js';
 
 const EXPLOIT = 'fusion_get_widget_markup';
 const FEEDBACK = '/wp-json/contact-form-7/v1/contact-forms/5/feedback';
+const MADE_UP_LOGIN = 'Basic ' + btoa('a:b');
 
 describe('known holes in plugins', () => {
   it.each([
@@ -67,9 +68,123 @@ describe('known holes in plugins', () => {
       },
     ],
     ['Slider Revolution', AJAX, { form: { action: 'revslider_show_image', img: 'x' }, headers: CUSTOMER }],
+    ['Slider Revolution through the REST API', '/wp-json/sliderrevolution/sliders', { json: { id: 1 } }],
+    ['the same, written differently', '/index.php/wp-json/%73liderrevolution/sliders/1', {}],
     ['Duplicator', `${AJAX}?action=duplicator_download&file=x`, {}],
+    [
+      'login header that All-in-One WP Migration would save',
+      AJAX,
+      { form: { action: 'x' }, headers: { ...CUSTOMER, authorization: MADE_UP_LOGIN } },
+    ],
+    [
+      'the same through the other address',
+      '/wp-admin/admin-post.php',
+      { headers: { authorization: MADE_UP_LOGIN.toLowerCase() } },
+    ],
+    [
+      'unsigned command for All-In-One Security',
+      '/',
+      { form: { udrpc_message: 'x', format: '1', key_name: 'x' }, headers: CUSTOMER },
+    ],
   ])('%s', async (_, path, options) => {
     await expectStop('plugin-exploit', path, options);
+  });
+});
+
+describe('Avada', () => {
+  it.each([
+    'get_shortcode_render',
+    'fusion_app_save_post_content',
+    'fusion_builder_save_layout',
+    'fusion_reset_all_caches',
+    'fusion_form_export',
+    'fusionredux_p',
+    'fusion-icons-uploader-action',
+    'avada_reset_all_caches',
+    'awb_studio_import_media',
+    'awb_save_toc_tree',
+    'get_fusion_post_cards',
+    'ajax_dynamic_data_default_callback',
+    'ajax_acf_get_field',
+    'custom_option_import',
+    'fusion_login_nonce_x',
+  ])('keeps customers with a login away from the editor: %s', async (action) => {
+    await expectStop('plugin-exploit', AJAX, { form: { action, content: 'x' }, headers: MEMBER });
+    await expectStop('plugin-exploit', `${AJAX}?action=fusion_login_nonce`, { form: { action }, headers: MEMBER });
+  });
+
+  it.each([
+    'fusion_login_nonce',
+    'fusion_form_submit_ajax',
+    'fusion_form_submit_form_to_email',
+    'fusion_form_update_view',
+    'fusion_quick_view_load',
+    'fusion_cache_map',
+    'awb_instagram_get_data',
+    'awb_stripe_button_submit',
+    'avada_set_ajax_post_views',
+    'live_search_retrieve_posts',
+    'get_shortcode_ajax', // of another plugin
+    'paymentajax',
+  ])('lets visitors use its pages: %s', async (action) => {
+    await expectPass(AJAX, { form: { action, id: '5' }, headers: CUSTOMER });
+  });
+
+  it.each([
+    '{action_hook,action_name:wp_scheduled_delete}',
+    '{ action , wp_scheduled_delete }',
+    'Ann {user_meta,user_id:1,field:billing_email}',
+    '{shortcode,x}',
+    '{post_custom_field,x}',
+    '{acf_text,field:x}',
+    '{woo_order_billing_phone,order_id:5}',
+    '&#123;action_hook,x&#125;',
+  ])('never runs what a visitor writes in a form: %s', async (text) => {
+    const formData = new URLSearchParams({ name: text, message: 'hello' }).toString();
+    await expectStop('plugin-exploit', AJAX, {
+      form: { action: 'fusion_form_submit_ajax', formData },
+      headers: CUSTOMER,
+    });
+    await expectStop('plugin-exploit', AJAX, {
+      form: { action: 'awb_instagram_get_data', 'args[link_target]': text },
+      headers: CUSTOMER,
+    });
+  });
+});
+
+describe('shortcodes', () => {
+  it.each([
+    '[acf field="user_email" post_id="user_1"]',
+    '[acf field=user_email post_id=user_1]',
+    "x [wpcode id='5']",
+    '[contact-form-7 id="5" title="x"]',
+    '[user_list role=administrator]',
+    '[embed width="1"]http://192.0.2.1/[/embed]',
+    '&#91;fusion_text a="1"&#93;',
+  ])('never run what a visitor sends: %s', async (text) => {
+    await expectStop('plugin-exploit', '/?type=x&recaptcha_error=' + encodeURIComponent(text));
+    await expectStop('plugin-exploit', AJAX, { form: { action: 'x', content: text }, headers: CUSTOMER });
+  });
+
+  it('may be part of a product that a stock system sends', async () => {
+    const headers = { authorization: MADE_UP_LOGIN };
+    await expectPass('/wp-json/wc/v3/products/5', { json: { description: '[gallery ids="1,2"]' }, headers });
+  });
+});
+
+describe('mails that the store has sent', () => {
+  const MAIL = 'page=postman_email_log&view=log&log_id=1';
+
+  it.each([
+    ['on the home page', '/?' + MAIL],
+    ['in wp-admin', '/wp-admin/admin.php?' + MAIL],
+    ['through a background request', `${AJAX}?action=x&${MAIL}`],
+    ['with encoded letters', '/?%70age=%2570ostman_email_log&view=log&log_id=1'],
+    ['with a space before the name', '/?+page=postman_email_log&view=log&log_id=1'],
+    ['behind another page', '/shop/?page=2&' + MAIL],
+  ])('are private: %s', async (_, path) => {
+    await expectStop('plugin-exploit', path);
+    await expectStop('plugin-exploit', path, { headers: MEMBER });
   });
 });
 
@@ -128,7 +243,7 @@ describe('ways around WordPress permissions', () => {
       'names of accounts with a made-up login header',
       'user-scan',
       '/wp-json/wp/v2/users?per_page=100&context=edit',
-      { headers: { authorization: 'Basic eDp5' } },
+      { headers: { authorization: MADE_UP_LOGIN } },
     ],
     ['names of accounts through an encoded address', 'user-scan', '/%77p-json/wp/v2/users/1', {}],
     [
@@ -291,6 +406,18 @@ describe('attack text', () => {
   );
 
   it.each([
+    ['sql-injection', "1' UNION SELECT user FROM wp_users"],
+    ['script-injection', '<img src=x onerror=x()>'],
+    ['object-injection', 'O:8:"stdClass":1:{s:1:"a";i:1;}'],
+    ['php-code', '<?php system($_GET[1]); ?>'],
+  ])('is found in a form inside of a field, where + is a space: %s', async (rule, text) => {
+    const formData = new URLSearchParams({ name: 'Ann Lee', message: text }).toString();
+    const form = { action: 'fusion_form_submit_ajax', formData };
+    await expectStop(rule, AJAX, { form, headers: CUSTOMER });
+    await expectStop(rule, AJAX, { files: Object.entries(form), headers: CUSTOMER });
+  });
+
+  it.each([
     ['tags', '<a '.repeat(50000)],
     ['spaces', "'" + ' '.repeat(240000) + 'x'],
     ['comments', 'union' + '/*'.repeat(60000)],
@@ -304,6 +431,13 @@ describe('attack text', () => {
     ['brackets', 'union' + '('.repeat(80000)],
     ['encoding', '%2527'.repeat(35000)],
     ['entities', '&lt'.repeat(50000)],
+    ['shortcodes', '[ab '.repeat(40000)],
+    ['a shortcode with many signs', '[ab ' + '= '.repeat(60000)],
+    ['a long name of a shortcode', '[' + '_'.repeat(240000)],
+    ['a shortcode with spaces', '[a_b' + ' '.repeat(240000)],
+    ['a token with spaces', '{' + ' '.repeat(240000)],
+    ['a long name of a token', '{acf_' + 'a'.repeat(240000)],
+    ['a form inside of a field', 'a=' + '+'.repeat(80000)],
   ])('text made to slow down the search does not: %s', { timeout: 5000 }, async (_, text) => {
     await expectPass('/', { form: { a: text }, headers: CUSTOMER });
   });

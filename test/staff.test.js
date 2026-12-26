@@ -69,6 +69,13 @@ describe('staff', () => {
     await expectPass('/wp-json/batch/v1', { json: { requests: [{ path: '/wp/v2/widgets/1' }] }, headers });
   });
 
+  it('may use the editors and logs of plugins', async () => {
+    const form = { action: 'fusion_app_save_post_content', post_content: '[fusion_text size="1"]{user_meta,key:x}' };
+    await expectPass(AJAX, { form, headers: staff('13') });
+    await expectPass('/wp-admin/admin.php?page=postman_email_log&view=log&log_id=1', { headers: staff('13') });
+    await expectPass('/wp-json/sliderrevolution/sliders/1', { json: { id: 1 }, headers: staff('13', '') });
+  });
+
   it.each([
     ['order-quantity', '/cart/', { product_id: '1', quantity: '-5' }, {}],
     ['order-origin', CHECKOUT, ORDER, { origin: 'https://evil.example' }],

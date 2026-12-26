@@ -26,10 +26,13 @@ export function createField(rawName, value) {
   return { name: base + clean.slice(base.length), base, value, texts: listTexts(value) };
 }
 
+/** A form inside of a field, name=Ann+Lee&note=hi, has + for a space. Avada and jQuery send forms like this. */
+const INNER_FORM = /^[^\s=]+=\S*\+/;
+
 /** The value as sent, with hidden encoding removed, and without comments. Equal texts are listed only once. */
 export function listTexts(value) {
   const sent = value.trim();
-  const text = decode(value).trim();
+  const text = decode(INNER_FORM.test(sent) ? sent.replaceAll('+', ' ') : value).trim();
   const plain = removeComments(text);
   const texts = [sent];
   if (text !== sent) texts.push(text);

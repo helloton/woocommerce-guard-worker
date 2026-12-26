@@ -14,6 +14,19 @@ const PAGE_FORMS = ['_mc4wp_form_id', '_wpcf7', 'et_pb_contactform_submit*', 'fr
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
+/** Avada: the background requests of its editor. Some check only a code that every customer can get. */
+const AVADA_EDITOR =
+  /^(?!(avada_set_ajax_post_views|awb_(instagram_get_data|stripe_button_submit)|fusion_(cache_map|form_(submit|update)\w*|login_nonce|quick_view_load))$)((get_)?(avada|awb|fusion)|get_shortcode_render|ajax_(acf|dynamic|get_post)|custom_option_import)/i;
+
+/** Avada: {action_hook,...} in a text runs a function, and {user_meta,...} shows private data */
+const AVADA_TOKEN = /\{\s*(action(_hook)?|shortcode|user(_meta)?|post_custom_field|acf_\w+|woo_order_\w+)\s*,/i;
+
+/** [name id="1"] or [acf field=x]. Many plugins have run such a text for anyone who sends it. */
+const SHORTCODE = [
+  /\[[a-z][\w-]{1,60}\s[^[\]]{0,300}=\s{0,9}["']/i,
+  /\[(?=\w*_|(acf|products?|wpcode|gallery|embed)\s)\w+\s+[\w-]+\s*=/i,
+];
+
 function isBadQuantity(value, { site }) {
   return /\S/.test(value) && !(/^\s*\d{1,6}(\.\d{1,3})?\s*$/.test(value) && Number(value) <= site.maxQuantity);
 }
@@ -38,8 +51,9 @@ export const RULES = [
   {
     name: 'plugin-exploit',
     match: [
-      { field: { action: 'fusion_get_widget_markup' } }, // Avada Builder: CVE-2026-6279
+      { field: { action: AVADA_EDITOR } }, // Avada: CVE-2026-6279, CVE-2026-1541, CVE-2026-4782 and others
       { field: { action: 'fusion_form_submit_form_to_url' } }, // Avada Builder: CVE-2022-1386
+      { field: { '*': AVADA_TOKEN } }, // Avada Builder: CVE-2026-97670, CVE-2026-97471
       { field: { render_logics: '*' } }, // Avada Builder
       { field: { '*': /render_logics/i } },
       { field: { '*cfdb7_file*': '*' } }, // Contact Form CFDB7: CVE-2026-107652
@@ -48,8 +62,13 @@ export const RULES = [
           [/^sgpb-(is-preview|type|target|events|conditions|css-editor|html|(should|will|did)(open|close))/i, '*'],
         ],
       }, // Popup Builder: CVE-2023-6000
+      { field: { '*': SHORTCODE }, not: { path: '*/wp-json/*' } }, // Avada: CVE-2024-13345, CVE-2024-13346
+      { field: { page: 'postman_*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
       { field: { action: ['revslider_ajax_action', 'revslider_show_image'] } }, // Slider Revolution
+      { path: '*/wp-json/sliderrevolution/*' }, // Slider Revolution: CVE-2024-34444
       { field: { action: 'duplicator_download' } }, // Duplicator: CVE-2020-11738
+      { path: ['*/admin-ajax.php', '*/admin-post.php'], header: { authorization: 'basic *' } }, // All-in-One WP Migration: CVE-2026-89064
+      { body: { udrpc_message: '*', format: { below: 2 } } }, // All-In-One Security: CVE-2026-96825
     ],
   },
   {

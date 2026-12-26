@@ -36,6 +36,12 @@ it.each([
   'wallet/etc/group order and more../less',
   'date ..../..../....',
   'curl iron and wget: https://a.example/',
+  '[size M = 2, L = 1] please',
+  '[Pre-order] color = black',
+  '[Note: 2 bags] [gift for = mom]',
+  'order [12] "black" = 1',
+  'size {S, M, L} or {user name}',
+  'ad {{site_source_name}} and {campaign, group}',
 ])('%s', async (note) => {
   await expectPass('/', { form: { note }, headers: CUSTOMER });
   await expectPass('/?s=' + encodeURIComponent(note));

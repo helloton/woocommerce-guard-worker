@@ -39,6 +39,10 @@ The rules from `script-injection` to `object-injection` look at the values and n
 the path. `header-attack` looks for the same text in headers. In payment results from a gateway, `script-injection` only
 records, because a gateway may send back the name of a product with HTML, and a real payment must never be lost.
 
+`plugin-exploit` lets visitors use only the background requests that the pages of Avada need. All others belong to its
+editor, and some of them check no permission. When a new version of Avada adds one for visitors, the log shows its name
+as `action`, and it must be added to `AVADA_EDITOR` in `rules.js`.
+
 WordPress accepts most forms at every address, so no rule trusts the usual address of a form. A login that is sent to the
 cart page counts like one on the account page.
 

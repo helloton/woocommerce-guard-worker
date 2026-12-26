@@ -9,6 +9,7 @@ export const AJAX = '/wp-admin/admin-ajax.php';
 export const SERVER_IP = '192.0.2.10';
 export const SESSION = 'wp_woocommerce_session_abc=1; woocommerce_items_in_cart=1';
 export const CUSTOMER = { origin: STORE, referer: STORE + '/checkout/', cookie: SESSION };
+export const MEMBER = { ...CUSTOMER, cookie: SESSION + '; wordpress_logged_in_x=customer' };
 export const THAI_NAME = '\u0e2a\u0e21\u0e0a\u0e32\u0e22 \u0e43\u0e08\u0e14\u0e35';
 
 export const SITES = {
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation((entry) => log.warnings.push(entry));
   vi.spyOn(console, 'error').mockImplementation((entry) => log.errors.push(entry));
   vi.spyOn(globalThis, 'fetch').mockImplementation(answerLikeWordPress);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now()); // limits count per minute, and a new minute must not start in a test
 });
 
 afterEach(() => {
