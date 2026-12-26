@@ -3,7 +3,7 @@
  * The filters and sort orders of a shop make endless addresses with the same products, and crawlers open all of them.
  * Each visit costs a request of the daily quota and work for the web server.
  */
-const ALL_CRAWLERS = /^user-agent:[ \t]*\*[ \t]*$/im;
+const ALL_CRAWLERS = /^[ \t]*user-agent:[ \t]*\*[ \t]*$/im;
 
 export function isRobotsTxt({ site, method, url }) {
   return site?.mode === 'block' && method === 'GET' && url.pathname === '/robots.txt';

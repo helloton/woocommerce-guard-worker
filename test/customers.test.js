@@ -143,6 +143,19 @@ describe('shopping', () => {
     ],
     ['coupon', '/?wc-ajax=apply_coupon', { form: { security: 'x', coupon_code: 'NEWYEAR2027' }, headers: CUSTOMER }],
     [
+      'coupon in the cart',
+      '/cart/',
+      {
+        form: { 'cart[abc123][qty]': '1', coupon_code: 'NEWYEAR2027', apply_coupon: 'Apply coupon', _wpnonce: 'x' },
+        headers: CUSTOMER,
+      },
+    ],
+    [
+      'express checkout',
+      '/?wc-ajax=ppc-create-order',
+      { json: { nonce: 'x', bn_code: '', payer: null, context: 'checkout' }, headers: CUSTOMER },
+    ],
+    [
       'block checkout',
       '/wp-json/wc/store/v1/checkout',
       {
@@ -161,14 +174,40 @@ describe('accounts and forms', () => {
       'login with an unusual password',
       '/my-account/',
       {
-        form: { username: 'a@b.com', password: "<script>' or 1=1--", 'woocommerce-login-nonce': 'x' },
+        form: {
+          username: 'a@b.com',
+          password: "<script>' or 1=1--",
+          rememberme: 'forever',
+          'woocommerce-login-nonce': 'x',
+          _wp_http_referer: '/my-account/',
+          login: 'Log in',
+        },
         headers: CUSTOMER,
       },
     ],
     [
       'sign-up with an unusual password',
       '/my-account/',
-      { form: { email: 'a@b.com', password: '../../sleep(5)', 'woocommerce-register-nonce': 'x' }, headers: CUSTOMER },
+      {
+        form: { email: 'a@b.com', password: '../../sleep(5)', 'woocommerce-register-nonce': 'x', register: 'Register' },
+        headers: CUSTOMER,
+      },
+    ],
+    [
+      'lost password',
+      '/my-account/lost-password/',
+      {
+        form: { user_login: 'a@b.com', wc_reset_password: 'true', 'woocommerce-lost-password-nonce': 'x' },
+        headers: CUSTOMER,
+      },
+    ],
+    [
+      'order tracking',
+      '/order-tracking/',
+      {
+        form: { orderid: '#1024', order_email: 'a@b.com', track: 'Track', 'woocommerce-order-tracking-nonce': 'x' },
+        headers: CUSTOMER,
+      },
     ],
     ['sign-up as a customer', '/my-account/', { form: { role: 'customer' }, headers: CUSTOMER }],
     [

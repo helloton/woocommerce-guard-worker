@@ -44,6 +44,19 @@ Set this up in the zone of a store before the Worker:
 Rules 3 and 4 use functions, so they open only in the expression editor. Try a new pattern on names of ads and on real
 searches first: `*union*select*` would also stop an ad named "Reunion, selected bags".
 
+## Exceptions to the browser check
+
+WordPress accepts a login, a contact form or an order at every address, so each exception is also a way in for forms.
+Except only what programs really need, and only for reading:
+
+```text
+(http.request.uri eq "/robots.txt" and http.request.method ne "POST") or
+(starts_with(http.request.uri.path, "/.well-known/") and http.request.uri.query eq "" and http.request.method ne "POST")
+```
+
+Payment gateways must send forms, so their addresses need a full exception. There the Worker takes over: the rule
+`payment-result-misuse` stops every form of the store that uses them.
+
 ## Save quota
 
 | Request                   | Better answered by                                                          |
@@ -64,7 +77,7 @@ The quota starts again at 00:00 UTC. Until then, routes with **Fail open** send 
 | ----------------------------------------------------- | -------------------------------------------------------- |
 | All firewall rules, rate limit and browser check      | Checks of what is inside forms, JSON and uploads         |
 | Attack text in the address, cookies and other headers | Order rules, such as quantity, session and security code |
-| Uploaded files with PHP cannot run (rule 3)           | Limits per minute for orders and forms                   |
+| Uploaded files with PHP cannot run (rule 3)           | Limits per minute for orders, logins and other forms     |
 
 A shop keeps selling, and an attacker still has to pass the browser check first. For an estimate, open **Analytics** of
 the zone, choose 30 days, and count the requests that are not static and have the cache status **Dynamic**.

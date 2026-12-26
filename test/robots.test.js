@@ -41,6 +41,11 @@ describe('robots.txt', () => {
     expect(text).toBe(other + `user-agent:  *  \n${LINES}\r\nAllow: /a\r\n\r\nUser-Agent: *\r\nAllow: /b`);
   });
 
+  it('may start with a blank, which some plugins leave there by mistake', async () => {
+    const { text } = await robots(' User-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /b');
+    expect(text).toBe(` User-agent: *\n${LINES}\nDisallow: /a\n\nUser-agent: *\nDisallow: /b`);
+  });
+
   it('gets a group for all crawlers when there is none', async () => {
     const { text } = await robots('Sitemap: https://www.example.com/sitemap.xml');
     expect(text).toBe(`User-agent: *\n${LINES}\n\nSitemap: https://www.example.com/sitemap.xml`);

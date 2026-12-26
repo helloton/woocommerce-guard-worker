@@ -10,6 +10,7 @@ export const ORDERS = {
   direct: [
     { body: { woocommerce_pay: '*' } }, // payment link of an existing order
     { body: { _yith_wocc_one_click: /./ } }, // YITH One-Click Checkout
+    { method: 'POST', query: { 'wc-ajax': ['ppc-create-order', 'wc_stripe_create_order', 'wcpay_create_order'] } }, // express checkout
   ],
 };
 

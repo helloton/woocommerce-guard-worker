@@ -8,7 +8,9 @@
 import { ATTACKS, isAttack } from '../checks/attack.js';
 
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
+const USER_NAMES = ['email', 'log', 'login', 'user', 'user_login', 'username'];
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
+const PAGE_FORMS = ['_mc4wp_form_id', '_wpcf7', 'et_pb_contactform_submit*', 'frm_action', 'gform_submit', 'wpforms'];
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
@@ -72,8 +74,14 @@ export const RULES = [
     ],
   },
   {
-    name: 'payment-result-misuse',
-    match: { paymentResult: true, body: [[['add-to-cart', 'woocommerce-*-nonce'], '*']] },
+    name: 'payment-result-misuse', // these addresses need no browser check, so the forms of the store must not use them
+    match: [
+      { body: [[['add-to-cart', 'woocommerce-*-nonce'], '*']] },
+      { body: { login: '*', username: '*', password: '*' } },
+      { body: { register: '*', email: '*' } },
+      { body: { wc_reset_password: '*', user_login: '*' } },
+      { order: true },
+    ].map((form) => ({ ...form, paymentResult: true })),
   },
 
   // ---------- Attack text ----------
@@ -132,12 +140,27 @@ export const RULES = [
   // ---------- Too many in one minute from one IP ----------
   { name: 'order-rate', appliesToStaff: true, limitPerMinute: 8, match: { order: true } },
   {
+    name: 'account-rate', // guessed passwords, many new accounts, unwanted mails about a lost password
+    limitPerMinute: 10,
+    match: [
+      {
+        body: [
+          [USER_NAMES, '*'],
+          [PASSWORDS, '*'],
+        ],
+      },
+      { body: [[['register', 'user_login'], '*']] },
+    ],
+  },
+  {
     name: 'form-rate',
     limitPerMinute: 20,
     match: [
       { file: /./ },
-      { method: 'POST', query: { 'wc-ajax': 'apply_coupon' } },
-      { method: 'POST', path: ['*/wp-json/contact-form-7/*', '*/admin-post.php'] },
+      { body: { coupon_code: /./ } },
+      { field: { orderid: '*', order_email: '*' } }, // order tracking
+      { method: 'POST', path: ['*/wp-json/contact-form-7/*', '*/admin-post.php', '*/wp-comments-post.php'] },
+      { body: [[PAGE_FORMS, '*']] },
       {
         body: {
           action: [
