@@ -4,7 +4,7 @@
  * Every condition in a match must be true. In a list of matches, one is enough.
  * Conditions, values and options are described in docs/rules.md.
  */
-import { ATTACK_TEXT } from './attack-text.js';
+import { ATTACKS, isAttack } from '../checks/attack.js';
 
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
@@ -69,15 +69,15 @@ export const RULES = [
   },
 
   // ---------- Attack text ----------
-  ...Object.entries(ATTACK_TEXT).map(([name, patterns]) => ({
+  ...ATTACKS.map(({ name, isMatch }) => ({
     name,
-    match: [{ field: { '*': patterns }, except: PASSWORDS }, { file: patterns }, { path: patterns }],
+    match: [{ field: { '*': isMatch }, except: PASSWORDS }, { file: isMatch }, { path: isMatch }],
     logOnlyWhen: { paymentResult: true }, // a real payment must never be lost
   })),
   {
     name: 'header-attack', // some plugins save cookies and headers, or use them in the database
     appliesToStaff: true,
-    match: { header: { '*': Object.values(ATTACK_TEXT).flat() }, except: ['authorization', 'origin'] },
+    match: { header: { '*': isAttack }, except: ['authorization', 'origin'] },
     logOnlyWhen: { paymentResult: true },
   },
 

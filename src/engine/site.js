@@ -3,6 +3,9 @@ import { DEFAULTS } from '../config/defaults.js';
 import { RULES } from '../config/rules.js';
 import { createMatcher, createTester } from './matcher.js';
 
+/** Prepared when the Worker starts, because that time does not count as CPU time of a request */
+const BUILT_IN = RULES.map(prepareRule);
+
 let prepared = new Map();
 let preparedFrom;
 
@@ -10,10 +13,11 @@ let preparedFrom;
  * Settings of a store, from weak to strong: DEFAULTS, the entry "*", then the entry of the store.
  * The entry is shop.example.com, then example.com, then a name with *.
  *
- * @param {string} host
+ * @param {string} hostname
  * @param {object | string | undefined} variable The SITES variable, as JSON or as text
  */
-export function findSite(host, variable) {
+export function findSite(hostname, variable) {
+  const host = hostname.replace(/\.$/, ''); // "example.com." is another way to write "example.com"
   if (preparedFrom !== variable) {
     prepared = new Map();
     preparedFrom = variable;
@@ -25,15 +29,18 @@ export function findSite(host, variable) {
 function prepareSite(host, variable) {
   const entries = (typeof variable === 'string' ? JSON.parse(variable) : variable) || {};
   const site = { ...DEFAULTS, ...entries['*'], ...entries[findEntry(host, Object.keys(entries))] };
-  const rules = [...RULES, ...site.extraRules]
-    .map((rule) => ({ ...rule, ...site.rules[rule.name] }))
-    .filter((rule) => rule.mode !== 'off')
-    .map((rule) => ({
-      ...rule,
-      isMatch: createMatcher(rule.match),
-      isLogOnly: rule.mode === 'log' ? () => true : createMatcher(rule.logOnlyWhen || []),
-    }));
-  return { ...site, rules, isAllowed: createMatcher(site.allow) };
+  const rules = [...BUILT_IN, ...site.extraRules.map(prepareRule)]
+    .map((rule) => (rule.name in site.rules ? prepareRule({ ...rule, ...site.rules[rule.name] }) : rule))
+    .filter((rule) => rule.mode !== 'off');
+  return { ...site, host, rules, isAllowed: createMatcher(site.allow) };
+}
+
+function prepareRule(rule) {
+  return {
+    ...rule,
+    isMatch: createMatcher(rule.match),
+    isLogOnly: rule.mode === 'log' ? () => true : createMatcher(rule.logOnlyWhen || []),
+  };
 }
 
 function findEntry(host, names) {

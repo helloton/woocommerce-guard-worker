@@ -1,9 +1,6 @@
 /** Asks WordPress whether a visitor is a member of staff, because the name of a cookie can be faked */
-import { ATTACK_TEXT } from '../config/attack-text.js';
-import { createTester } from '../engine/matcher.js';
 import { decode } from '../request/field.js';
-
-const isAttack = createTester(Object.values(ATTACK_TEXT).flat());
+import { isAttack } from './attack.js';
 
 /** The answer is kept for this visit, and a yes is remembered for 10 minutes */
 export function isStaff(visit) {

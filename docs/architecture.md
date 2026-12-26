@@ -40,5 +40,8 @@ can be faked, so the Worker asks WordPress, and only when a rule matches or a re
 **Tell the visitor little, the owner everything.** The reply says what to do and shows a reference. The name of the rule
 is only in the log. The log names the field but never its content, so it holds no personal data.
 
+**Start warm.** The first search with a pattern costs far more CPU than the next ones, and a request on the Free plan may
+use only 10 ms. So `engine/warm-up.js` checks a sample visit when the Worker starts, where 1 second is allowed.
+
 **Stay small.** There are no runtime dependencies. File contents are skipped, not read: the search for the end of a file
 jumps ahead many bytes at a time. The same bytes are then sent on, without a copy.

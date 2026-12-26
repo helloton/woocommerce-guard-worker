@@ -8,6 +8,7 @@
  */
 import { inspect } from './engine/inspect.js';
 import { findSite } from './engine/site.js';
+import './engine/warm-up.js';
 import { describeVisit } from './request/visit.js';
 import { deny } from './response/deny.js';
 

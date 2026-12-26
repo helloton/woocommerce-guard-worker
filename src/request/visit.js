@@ -13,7 +13,7 @@ export function describeVisit(request, url, site) {
     request,
     url,
     site,
-    host: url.hostname,
+    host: site.host,
     path: decode(url.pathname),
     method: request.method,
     country: request.cf?.country,

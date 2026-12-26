@@ -47,7 +47,7 @@ src/
   config/             Default settings, rules, attack text, messages, and how to recognise orders
   engine/             Rule language, settings per store, and the loop that runs the rules
   request/            Reads forms, JSON and uploads the way PHP does
-  checks/             Limits per minute, and confirmation of store staff
+  checks/             Attack text, limits per minute, and confirmation of store staff
   response/           The reply that a visitor gets
 test/                 One file per topic, with a stand-in for WordPress in test/support
 docs/                 Guides

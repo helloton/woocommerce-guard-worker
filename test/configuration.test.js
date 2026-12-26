@@ -21,6 +21,7 @@ describe('finding the settings of a store', () => {
   it.each([
     ['main name', 'https://one.test', 'script-injection'],
     ['subdomain', 'https://www.one.test', 'script-injection'],
+    ['name that ends with a dot', 'https://www.one.test.', 'script-injection'],
     ['subdomain with its own settings', 'https://shop.one.test', 'passed'],
     ['below that subdomain', 'https://a.shop.one.test', 'passed'],
     ['name with *', 'https://any.two.test', 'script-injection'],
