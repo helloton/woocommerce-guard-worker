@@ -52,6 +52,17 @@ describe('staff', () => {
     await expectPass('/wp-admin/edit.php?post_type=product&author=1', { headers: staff('10') });
   });
 
+  it('may do all this with a new browser, which says where a request comes from', async () => {
+    const headers = { ...staff('11'), 'sec-fetch-site': 'same-origin' };
+    await expectPass('/wp-admin/post.php', { form: { content: PAGE }, headers });
+  });
+
+  it.each(['cross-site', 'same-site', 'none'])('must not follow a dangerous link from outside: %s', async (from) => {
+    const headers = { ...staff('12'), 'sec-fetch-site': from };
+    await expectStop('script-injection', '/wp-admin/admin.php?page=%22onfocus%3Dalert(1)', { headers });
+    expect(wordpress.staffChecks).toEqual([]);
+  });
+
   it('may use the REST API with a method override', async () => {
     const headers = { ...staff('6'), 'x-http-method-override': 'PUT' };
     await expectPass('/wp-json/wp/v2/pages/1', { json: { title: 'a' }, headers });

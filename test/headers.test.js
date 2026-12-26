@@ -39,8 +39,11 @@ describe('attack text', () => {
     expect(wordpress.staffChecks).toEqual([]);
   });
 
-  it('does not reach WordPress through the question who is staff', async () => {
-    const options = { form: { a: 'x'.repeat(70000), b: '<script>' }, headers: { ...CUSTOMER, cookie: LOGIN_ATTACK } };
+  it.each([
+    ['cookie', { cookie: LOGIN_ATTACK }],
+    ['name of the browser', { cookie: 'wordpress_logged_in_1=x', 'user-agent': '<script>' }],
+  ])('does not reach WordPress through the question who is staff: %s', async (_, headers) => {
+    const options = { form: { a: 'x'.repeat(70000), b: '<script>' }, headers: { ...CUSTOMER, ...headers } };
     await expectStop('script-injection', '/', options);
     expect(wordpress.staffChecks).toEqual([]);
   });

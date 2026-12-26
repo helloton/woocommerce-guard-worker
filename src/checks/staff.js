@@ -1,5 +1,5 @@
 /** Asks WordPress whether a visitor is a member of staff, because the name of a cookie can be faked */
-import { decode } from '../request/field.js';
+import { listTexts } from '../request/field.js';
 import { isAttack } from './attack.js';
 
 /** The answer is kept for this visit, and a yes is remembered for 10 minutes */
@@ -8,9 +8,9 @@ export function isStaff(visit) {
   return visit.staff;
 }
 
-async function checkStaff({ url, site, cookie, country, agent }) {
+async function checkStaff({ request, url, site, cookie, country, agent }) {
   const login = /wordpress_logged_in_[^=;]*=[^;]+/.exec(cookie);
-  if (!login || !site.staffCountries.includes(country)) return false;
+  if (!login || !site.staffCountries.includes(country) || !isFromStore(request)) return false;
 
   const key = url.origin + '/staff/' + (await fingerprint(login[0]));
   const cache = await caches.open('woocommerce-guard');
@@ -18,10 +18,15 @@ async function checkStaff({ url, site, cookie, country, agent }) {
 
   // The question carries these headers on to WordPress, so an attack in them must not be asked
   const headers = { cookie, 'user-agent': agent };
-  if (Object.values(headers).some((value) => isAttack(value) || isAttack(decode(value)))) return false;
+  if (Object.values(headers).some((value) => listTexts(value).some(isAttack))) return false;
   if (!(await isKnownToWordPress(url.origin, cookie, headers))) return false;
   await cache.put(key, new Response('yes', { headers: { 'cache-control': 'max-age=600' } }));
   return true;
+}
+
+/** A link from outside can carry an attack that uses the login of staff. Old browsers do not say where a link is. */
+function isFromStore(request) {
+  return ['same-origin', null].includes(request.headers.get('sec-fetch-site'));
 }
 
 async function isKnownToWordPress(origin, cookie, headers) {

@@ -128,6 +128,19 @@ describe('the SITES variable', () => {
     expect(log.errors).toMatchObject([{ guard: 'error', host: 'www.example.com', path: '/' }]);
   });
 
+  it('with an unknown name only records, and the log says which name', async () => {
+    const settings = { mode: 'blok', maxUploadMb: 5, rules: { 'order-rat': { mode: 'off' } } };
+    expect(await visit({ 'three.test': settings }, SCRIPT, { host })).toBe('passed');
+    expect(log.warnings).toMatchObject([{ guard: 'would-block' }]);
+    expect(log.errors).toEqual([
+      {
+        message: 'guard settings: unknown maxUploadMb, order-rat, mode blok for www.three.test',
+        guard: 'settings',
+        host: 'www.three.test',
+      },
+    ]);
+  });
+
   it('with a mistake lets page views pass too', async () => {
     expect(await visit('{"one.test":', '/shop/')).toBe('passed');
     expect(wordpress.requests).toHaveLength(1);

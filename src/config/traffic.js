@@ -13,12 +13,13 @@ export const ORDERS = {
   ],
 };
 
-/** Payment results that gateways send back. Suspicious text in them is only recorded, so a real payment is never lost. */
+/** Payment results that gateways send back. HTML in them is only recorded, so a real payment is never lost. */
 export const PAYMENT_RESULT = [{ query: { 'wc-api': '*' }, not: { path: '/wp-*' } }, { path: '/wc-api/*' }];
 
-const REST_API = ['*/wp-json/wc/v*', '*/wp-json/wc-*', '*/wp-json/wp/v2*'];
+/** Parts of the REST API where WordPress and WooCommerce always ask for a login or a key before they change anything */
+const REST_API = /^(\/[\w-]+)?\/wp-json\/(wc\/v\d|wc-(admin|analytics)\/|wp\/v2\/)/i;
 
-/** Programs with an API key, such as a stock system. WooCommerce checks the key, and PHP does not turn JSON into form fields. */
+/** Programs with an API key, such as a stock system. PHP does not turn JSON into form fields. */
 export const API_CLIENT = [
   { type: 'application/json', path: REST_API, header: { authorization: '*' } },
   { type: 'application/json', path: REST_API, query: { '*consumer_key': '*' } },

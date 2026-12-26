@@ -29,10 +29,23 @@ export function findSite(hostname, variable) {
 function prepareSite(host, variable) {
   const entries = (typeof variable === 'string' ? JSON.parse(variable) : variable) || {};
   const site = { ...DEFAULTS, ...entries['*'], ...entries[findEntry(host, Object.keys(entries))] };
-  const rules = [...BUILT_IN, ...site.extraRules.map(prepareRule)]
+  const known = [...BUILT_IN, ...site.extraRules.map(prepareRule)];
+  reportMistakes(host, site, known);
+  const rules = known
     .map((rule) => (rule.name in site.rules ? prepareRule({ ...rule, ...site.rules[rule.name] }) : rule))
     .filter((rule) => rule.mode !== 'off');
   return { ...site, host, rules, isAllowed: createMatcher(site.allow) };
+}
+
+/** A misspelled name would leave a store with less protection than its owner believes, so the log says so */
+function reportMistakes(host, site, known) {
+  const mistakes = [
+    ...Object.keys(site).filter((name) => !(name in DEFAULTS)),
+    ...Object.keys(site.rules).filter((name) => !known.some((rule) => rule.name === name)),
+    ...(['block', 'log', 'off'].includes(site.mode) ? [] : ['mode ' + site.mode]),
+  ];
+  if (mistakes.length === 0) return;
+  console.error({ message: `guard settings: unknown ${mistakes.join(', ')} for ${host}`, guard: 'settings', host });
 }
 
 function prepareRule(rule) {

@@ -9,7 +9,7 @@ one that matches decides. A rule that only records does not hide a later rule th
 | ----------------------- | ------------------------------------------------------------------ | ----- |
 | `too-large`             | Forms and files above the limits                                   | no    |
 | `too-many-fields`       | Forms with more fields than `maxFields`                            | no    |
-| `form-format`           | Forms built in a way that browsers never use, which can hide data  | no    |
+| `form-format`           | Forms sent in a way that browsers never use, which can hide data   | no    |
 | `plugin-exploit`        | Known holes in popular plugins                                     | no    |
 | `rest-route`            | REST API calls hidden in a form or an encoded address              | no    |
 | `method-override`       | REST API calls that hide their real method                         | no    |
@@ -18,8 +18,9 @@ one that matches decides. A rule that only records does not hide a later rule th
 | `payment-result-misuse` | Logins and carts sent through the address for payment results      | no    |
 | `script-injection`      | JavaScript and HTML that runs code                                 | no    |
 | `sql-injection`         | SQL commands                                                       | no    |
-| `path-traversal`        | Paths to files outside the site                                    | no    |
-| `php-code`              | PHP code and dangerous PHP functions                               | no    |
+| `path-traversal`        | Paths to files that are not part of the site                       | no    |
+| `internal-address`      | The address where a cloud server shows its own keys                | no    |
+| `php-code`              | PHP code, dangerous PHP functions and commands for the server      | no    |
 | `object-injection`      | Serialized PHP objects                                             | no    |
 | `header-attack`         | Attack text in cookies and other headers                           | yes   |
 | `upload-type`           | Files that can run, or that are not in `uploadTypes`               | no    |
@@ -33,9 +34,12 @@ one that matches decides. A rule that only records does not hide a later rule th
 
 "Staff" says whether the rule also applies to store staff.
 
-The five rules from `script-injection` to `object-injection` look at the values and names of fields, the names of files,
-and the path. `header-attack` looks for the same text in headers. In payment results from a gateway these six rules only
-record, so that a real payment is never lost.
+The rules from `script-injection` to `object-injection` look at the values and names of fields, the names of files, and
+the path. `header-attack` looks for the same text in headers. In payment results from a gateway, `script-injection` only
+records, because a gateway may send back the name of a product with HTML, and a real payment must never be lost.
+
+Staff are exempt only for requests from the pages of the store. A dangerous link from a mail or another site is stopped
+for them too.
 
 ## Write a rule
 
@@ -67,7 +71,8 @@ All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rul
 | `except`                               | Field names that the rule never looks at                                |
 | `test`                                 | A function `(visit) => true` for any other check, only in code          |
 
-Field names are compared the way PHP sees them. Values are compared as sent and also with hidden encoding removed.
+Field names are compared the way PHP sees them. Values are compared as sent, with hidden encoding removed, and without
+the comments that can split a command, such as `union/**/select`.
 When a name must be a pattern, write pairs: `body: [[/^ref_\d+$/, '*']]`.
 
 ### Values

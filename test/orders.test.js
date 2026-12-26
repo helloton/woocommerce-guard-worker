@@ -19,7 +19,8 @@ describe('orders that do not come from the checkout page', () => {
     ['origin of another site', 'order-origin', CHECKOUT, order({}, { ...CUSTOMER, origin: 'https://evil.example' })],
     ['order behind a space in the address', 'order-origin', '/?%20wc-ajax=checkout', order({}, { cookie: SESSION })],
     ['order behind another action', 'order-origin', '/?wc-ajax=x&wc-ajax=checkout', order({}, { cookie: SESSION })],
-    ['order action with a space', 'form-format', '/?wc-ajax=%20checkout', order()],
+    ['order action with a space', 'order-origin', '/?wc-ajax=%20checkout', order({}, { cookie: SESSION })],
+    ['order action with a tag that WordPress removes', 'form-format', '/?wc-ajax=%3Cb%3Echeckout', order()],
     [
       'checkout without JavaScript, from another site',
       'order-origin',

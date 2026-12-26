@@ -9,6 +9,7 @@ const isPaymentResult = createMatcher(PAYMENT_RESULT);
 /** Facts that are known before the form is read */
 export function describeVisit(request, url, site) {
   const header = (name) => request.headers.get(name) || '';
+  const isLongQuery = url.search.split('&', site.maxFields + 1).length > site.maxFields;
   return {
     request,
     url,
@@ -27,10 +28,10 @@ export function describeVisit(request, url, site) {
     type: header('content-type').split(/[;, ]/)[0].toLowerCase(), // cut the way PHP does
     size: bodySize(request),
     header: Array.from(request.headers, ([name, value]) => createField(name, value)),
-    query: listFields(url.searchParams),
+    query: isLongQuery ? [] : listFields(url.searchParams),
     body: [],
     files: [],
-    problem: null,
+    problem: isLongQuery ? 'too-many-fields' : null,
   };
 }
 

@@ -35,7 +35,10 @@ sell is worse than a missing extra layer. Every such error is in the log.
 can be faked, so the Worker asks WordPress, and only when a rule matches or a request is large. A yes is remembered for
 10 minutes under a fingerprint of the login, never the login itself.
 
-**Never lose a payment.** In results from a payment gateway, attack text is only recorded.
+Staff who follow a link from a mail or another site are treated like everyone else, because the link may carry an attack
+that uses their login.
+
+**Never lose a payment.** In results from a payment gateway, HTML is only recorded.
 
 **Tell the visitor little, the owner everything.** The reply says what to do and shows a reference. The name of the rule
 is only in the log. The log names the field but never its content, so it holds no personal data.

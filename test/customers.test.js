@@ -1,7 +1,7 @@
-/** Real customers, search engines and payment gateways must never be stopped, and nothing they send may change */
-import { describe, expect, it } from 'vitest';
+/** Real customers and search engines must never be stopped, and nothing they send may change */
+import { describe, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
-import { AJAX, CUSTOMER, SERVER_IP, STORE, THAI_NAME, expectPass, log } from './support/store.js';
+import { AJAX, CUSTOMER, STORE, THAI_NAME, expectPass } from './support/store.js';
 
 const CHECKOUT = {
   billing_first_name: THAI_NAME,
@@ -21,18 +21,6 @@ const CHECKOUT = {
   terms: 'on',
   'woocommerce-process-checkout-nonce': 'abc123',
   _wp_http_referer: '/?wc-ajax=update_order_review',
-};
-
-const PAYMENT = {
-  version: '7.0',
-  merchant_id: '764',
-  order_id: '0',
-  currency: '764',
-  amount: '000000499000',
-  payment_status: '000',
-  masked_pan: '411111XXXXXX1111',
-  browser_info: 'Type=Chrome120;Name=Chrome;Ver=120.0',
-  hash_value: 'ABC',
 };
 
 const CONTACT = [
@@ -78,6 +66,10 @@ describe('page views', () => {
 
   it('HEAD request', async () => {
     await expectPass('/shop/', { method: 'HEAD' });
+  });
+
+  it('request that says it has no content', async () => {
+    await expectPass('/shop/', { headers: { 'content-length': '0' } });
   });
 
   it('visitor without connection data', async () => {
@@ -252,98 +244,5 @@ describe('accounts and forms', () => {
     ['request without content', AJAX, { method: 'POST', headers: CUSTOMER }],
   ])('%s', async (_, path, options) => {
     await expectPass(path, options);
-  });
-});
-
-describe('ordinary text that looks a little like an attack', () => {
-  it.each([
-    'Transfer from Union Bank done, select color: black',
-    'Western Union, please select black (all sizes)',
-    'weight < 3 kg and > 1 kg',
-    'love it <3 <3',
-    'room &#12; floor 3',
-    'black or brown = ok, "large" or "small"',
-    'Payment system (2C2P) does not work',
-    'item on sale = yes',
-    'wait... please',
-    'https://maps.google.com/?q=13.7,100.5&z=15',
-    'size=M or L?',
-    'Java and script writing: basic',
-    "I want the 12\" and color = brown, men's or women's = same size",
-    '100% cotton, 50%off',
-    '{"note":"line 1\\u000aline 2"}',
-  ])('%s', async (note) => {
-    await expectPass('/', { form: { note }, headers: CUSTOMER });
-  });
-});
-
-describe('payment gateways and other programs', () => {
-  it.each([
-    [
-      '2C2P server result',
-      '/checkout/order-received/1/?key=wc_order_a&wc-api=WC_Gateway_2c2p',
-      { form: PAYMENT, country: 'SG' },
-    ],
-    [
-      '2C2P browser return',
-      '/checkout/order-received/1/?key=wc_order_a&wc-api=WC_Gateway_2c2p',
-      { form: PAYMENT, headers: { origin: 'https://t.2c2p.com' } },
-    ],
-    [
-      'PayPal result',
-      '/wc-api/WC_Gateway_Paypal/',
-      {
-        form: { payment_status: 'Completed', address_street: '1 Main St\r\nApt 2', custom: '{"order_id":1}' },
-        country: 'US',
-      },
-    ],
-    [
-      'PayPal result with old data',
-      '/?wc-api=WC_Gateway_Paypal',
-      { form: { custom: 'a:2:{i:0;i:12;i:1;s:12:"wc_order_abc";}' }, country: 'US' },
-    ],
-    [
-      'stock system with a key in the address',
-      '/wp-json/wc/v3/products/1?consumer_key=ck_1&consumer_secret=cs_1',
-      { method: 'PUT', json: { description: '<style></style>' }, country: 'US' },
-    ],
-    [
-      'stock system with a login header',
-      '/wp-json/wc/v3/products/1',
-      {
-        method: 'PUT',
-        json: { description: '<iframe></iframe>' },
-        headers: { authorization: 'Basic eDp5' },
-        country: 'US',
-      },
-    ],
-    [
-      'stock system that reads orders',
-      '/wp-json/wc/v3/orders?search=a',
-      { headers: { authorization: 'Basic eDp5' }, country: 'US' },
-    ],
-    [
-      'program with a login that reads accounts',
-      '/wp-json/wp/v2/users?per_page=100',
-      { headers: { authorization: 'Basic eDp5' }, country: 'US' },
-    ],
-    [
-      'WP-Cron of the web server',
-      '/wp-cron.php?doing_wp_cron=1798270000.123',
-      { form: '', ip: SERVER_IP, country: 'SG' },
-    ],
-    [
-      'security tool of the web server',
-      '/wp-json/wp-toolkit/api/v1/features/virtual-patches',
-      { json: { rules: [{ match: '<script' }] }, ip: '2001:db8::10', country: 'SG' },
-    ],
-  ])('%s', async (_, path, options) => {
-    await expectPass(path, options);
-  });
-
-  it('attack text in a payment result is recorded, and the result still arrives', async () => {
-    const form = { ...PAYMENT, user_defined_1: '<script>x</script>', user_defined_2: '<?php' };
-    await expectPass('/?wc-api=WC_Gateway_2c2p', { form, country: 'SG' });
-    expect(log.warnings).toMatchObject([{ guard: 'would-block', rule: 'script-injection', field: 'user_defined_1' }]);
   });
 });

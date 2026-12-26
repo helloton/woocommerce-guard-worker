@@ -24,7 +24,7 @@ function createCondition(name, want, isExcepted) {
       const test = createTester(want);
       return (visit) =>
         visit.files.some(
-          (file) => file.value !== '' && (test(file.value, visit) || test(file.text, visit)) && remember(visit, file),
+          (file) => file.value !== '' && file.texts.some((text) => test(text, visit)) && remember(visit, file),
         );
     }
     case 'cf':
@@ -60,7 +60,7 @@ function createFieldCondition(list, want, isExcepted) {
         (field) =>
           (isName(field.name) || isName(field.base)) &&
           !isExcepted(field.name) &&
-          (isValue(field.value, visit) || isValue(field.text, visit)) &&
+          field.texts.some((text) => isValue(text, visit)) &&
           remember(visit, field),
       ),
     );

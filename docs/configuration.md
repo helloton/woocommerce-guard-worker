@@ -18,6 +18,7 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 - A name also covers its subdomains: `example.com` includes `www.example.com`.
 - The closest name wins: `shop.example.com`, then `example.com`, then a name with `*` such as `*.example.org`.
 - A store without an entry is only watched: the log shows what would be stopped.
+- A name that does not exist, such as `maxUploadMb`, has no effect. The log reports it as `settings`.
 
 ## Settings
 
@@ -73,7 +74,14 @@ The last three use the rule language, see [Rules](rules.md). An example:
    (http.request.method eq "POST" and starts_with(http.request.uri.path, "/wp-content/")) or
    (http.request.method eq "POST" and starts_with(http.request.uri.path, "/wp-includes/")) or
    (http.request.uri wildcard r"/wp-content/*?*%*") or
-   (http.request.uri wildcard r"/wp-includes/*?*%*")
+   (http.request.uri wildcard r"/wp-content/*?*select*") or
+   (http.request.uri wildcard r"/wp-includes/*?*%*") or
+   (http.request.uri wildcard r"/wp-includes/*?*select*") or
+   (http.request.uri.path wildcard r"*%3c*") or
+   (http.user_agent contains "<") or
+   (http.referer contains "<") or
+   (http.cookie wildcard r"*<script*") or
+   (http.cookie wildcard r"*sleep(*")
    ```
 
 3. **Watch.** The store now runs in log mode. Read the [log](operations.md#read-the-log) for a few days.
@@ -83,4 +91,4 @@ The last three use the rule language, see [Rules](rules.md). An example:
 ## Quota
 
 The Workers Free plan allows 100,000 requests a day for all Workers and stores together, and 10 ms of CPU time per
-request. A page view passes before any check. With the routes above, only pages, forms and background requests count.
+request. With the routes above, only pages, forms and background requests count. A page view needs about 0.1 ms.

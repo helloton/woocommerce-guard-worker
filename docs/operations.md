@@ -34,7 +34,8 @@ Open the Worker in the Cloudflare dashboard, then **Observability**. Each stoppe
 }
 ```
 
-- `guard` is `blocked`, `would-block` (log mode) or `error` (the Worker failed and let the request pass).
+- `guard` is `blocked`, `would-block` (log mode), `error` (the Worker failed and let the request pass) or `settings`
+  (a name in `SITES` does not exist).
 - Visitors see `Ref: 8f0c1d2e3f4a5b6c`. Search for it to find the entry.
 
 ## A real customer was stopped

@@ -5,9 +5,11 @@
  * Conditions, values and options are described in docs/rules.md.
  */
 import { ATTACKS, isAttack } from '../checks/attack.js';
+import { API_CLIENT } from './traffic.js';
 
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
+const NEEDS_KEY = /^(\/[\w-]+)?\/wp-json\/wc\/v\d/i; // some stock systems hide the method here, and WooCommerce asks for a key
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
@@ -28,7 +30,15 @@ export const RULES = [
     message: ({ site }) => 'The file is too large. Please use a file under ' + site.maxUploadMB + ' MB.',
   },
   { name: 'too-many-fields', match: { problem: 'too-many-fields' } },
-  { name: 'form-format', match: [{ problem: 'form-format' }, { field: { 'wc-ajax': /[^\w-]/ } }] },
+  {
+    name: 'form-format',
+    match: [
+      { problem: 'form-format' },
+      { field: { 'wc-ajax': /[^\w-]/ } },
+      // WordPress would also read a form in a page view. One of unknown size never gets there.
+      { method: ['GET', 'HEAD'], size: { above: 0, below: Infinity }, not: API_CLIENT },
+    ],
+  },
   {
     name: 'plugin-exploit',
     match: [
@@ -48,12 +58,18 @@ export const RULES = [
     ],
   },
   { name: 'rest-route', match: { field: { rest_route: '*' } } }, // REST API through a form or an encoded query
-  { name: 'method-override', match: { path: '*/wp-json/*', header: { 'x-http-method-override': '*' } } },
+  {
+    name: 'method-override',
+    match: [
+      { path: '*/wp-json/*', header: { 'x-http-method-override': '*' }, not: { path: NEEDS_KEY } },
+      { path: '*/wp-json/*', query: { _method: '*' }, not: { path: NEEDS_KEY } },
+    ],
+  },
   {
     name: 'user-scan', // collects the names of accounts, to guess their passwords later
     match: [
-      { query: { author: /^[\d\s,-]+$/ }, not: { path: '/wp-admin/*' } },
-      { path: '*/wp-json/wp/v2/users*', not: { header: { authorization: '*' } } },
+      { query: { author: /^[\d\s,-]+$/ }, not: { path: '/wp-admin/*.php' } },
+      { path: '*/wp-json/wp/v2/users*', not: { path: '*/wp-json/wp/v2/users/me*' } }, // WordPress asks for a login there
     ],
   },
   {
@@ -72,13 +88,13 @@ export const RULES = [
   ...ATTACKS.map(({ name, isMatch }) => ({
     name,
     match: [{ field: { '*': isMatch }, except: PASSWORDS }, { file: isMatch }, { path: isMatch }],
-    logOnlyWhen: { paymentResult: true }, // a real payment must never be lost
+    // A real payment must never be lost, and a gateway may send back the name of a product with HTML
+    logOnlyWhen: name === 'script-injection' ? { paymentResult: true } : [],
   })),
   {
     name: 'header-attack', // some plugins save cookies and headers, or use them in the database
     appliesToStaff: true,
     match: { header: { '*': isAttack }, except: ['authorization', 'origin'] },
-    logOnlyWhen: { paymentResult: true },
   },
 
   // ---------- Uploads ----------

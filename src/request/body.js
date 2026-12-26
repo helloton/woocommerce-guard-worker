@@ -15,7 +15,7 @@ const isApiClient = createMatcher(API_CLIENT);
 /** Fills visit.body and visit.files, or sets visit.problem to 'too-large', 'too-many-fields' or 'form-format' */
 export async function readBody(visit) {
   const { request, site, size, type } = visit;
-  if (/^(GET|HEAD|OPTIONS)$/.test(visit.method) || !request.body || size === 0 || isApiClient(visit)) return;
+  if (/^(GET|HEAD)$/.test(visit.method) || !request.body || size === 0 || isApiClient(visit)) return;
   // Staff save large pages and files, which need no check
   if (size > LARGE && (await isStaff(visit))) return;
 
