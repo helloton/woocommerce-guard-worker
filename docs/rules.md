@@ -21,6 +21,7 @@ one that matches decides. A rule that only records does not hide a later rule th
 | `path-traversal`        | Paths to files outside the site                                    | no    |
 | `php-code`              | PHP code and dangerous PHP functions                               | no    |
 | `object-injection`      | Serialized PHP objects                                             | no    |
+| `header-attack`         | Attack text in cookies and other headers                           | yes   |
 | `upload-type`           | Files that can run, or that are not in `uploadTypes`               | no    |
 | `order-quantity`        | Quantities that are negative, malformed or above `maxQuantity`     | yes   |
 | `order-origin`          | Orders that do not come from a page of the store                   | yes   |
@@ -32,9 +33,9 @@ one that matches decides. A rule that only records does not hide a later rule th
 
 "Staff" says whether the rule also applies to store staff.
 
-The five rules for attack text, from `script-injection` to `object-injection`, look at the values and names of fields,
-the names of files, and the path. In payment results from a gateway they only record, so that a real payment is never
-lost.
+The five rules from `script-injection` to `object-injection` look at the values and names of fields, the names of files,
+and the path. `header-attack` looks for the same text in headers. In payment results from a gateway these six rules only
+record, so that a real payment is never lost.
 
 ## Write a rule
 
@@ -55,7 +56,8 @@ All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rul
 | `agent`, `referer`, `origin`, `cookie` | These headers                                                           |
 | `type`, `size`                         | Kind of the body, for example `application/json`, and its size in bytes |
 | `query`, `body`, `field`               | Fields as `{ name: value }`. `field` means query or body                |
-| `header`, `cf`                         | `{ name: value }`. `cf` is what Cloudflare knows about the connection   |
+| `header`                               | Any header as `{ name: value }`. The name may contain `*`               |
+| `cf`                                   | `{ name: value }` for what Cloudflare knows about the connection        |
 | `file`                                 | Name of an uploaded file                                                |
 | `order`                                | `true` for any order, or the kind: `classic`, `block`, `direct`         |
 | `paymentResult`                        | `true` for a payment result from a gateway                              |

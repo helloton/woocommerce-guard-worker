@@ -1,4 +1,9 @@
 /** Asks WordPress whether a visitor is a member of staff, because the name of a cookie can be faked */
+import { ATTACK_TEXT } from '../config/attack-text.js';
+import { createTester } from '../engine/matcher.js';
+import { decode } from '../request/field.js';
+
+const isAttack = createTester(Object.values(ATTACK_TEXT).flat());
 
 /** The answer is kept for this visit, and a yes is remembered for 10 minutes */
 export function isStaff(visit) {
@@ -14,7 +19,9 @@ async function checkStaff({ url, site, cookie, country, agent }) {
   const cache = await caches.open('woocommerce-guard');
   if (await cache.match(key)) return true;
 
+  // The question carries these headers on to WordPress, so an attack in them must not be asked
   const headers = { cookie, 'user-agent': agent };
+  if (Object.values(headers).some((value) => isAttack(value) || isAttack(decode(value)))) return false;
   if (!(await isKnownToWordPress(url.origin, cookie, headers))) return false;
   await cache.put(key, new Response('yes', { headers: { 'cache-control': 'max-age=600' } }));
   return true;

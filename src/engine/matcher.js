@@ -27,10 +27,9 @@ function createCondition(name, want, isExcepted) {
           (file) => file.value !== '' && (test(file.value, visit) || test(file.text, visit)) && remember(visit, file),
         );
     }
-    case 'header':
-      return createLookup(want, (visit, key) => visit.request.headers.get(key));
     case 'cf':
-      return createLookup(want, (visit, key) => visit.request.cf?.[key]);
+      return createConnectionCondition(want);
+    case 'header':
     case 'query':
     case 'body':
     case 'field':
@@ -42,13 +41,13 @@ function createCondition(name, want, isExcepted) {
   }
 }
 
-/** Each name must exist and have a matching value */
-function createLookup(want, read) {
+/** Each fact that Cloudflare knows about the connection must exist and have a matching value */
+function createConnectionCondition(want) {
   const pairs = Object.entries(want).map(([key, value]) => [key, createTester(value)]);
   return (visit) =>
     pairs.every(([key, test]) => {
-      const value = read(visit, key);
-      return value !== null && value !== undefined && test(value, visit);
+      const value = visit.request.cf?.[key];
+      return value !== undefined && test(value, visit);
     });
 }
 

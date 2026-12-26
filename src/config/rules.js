@@ -4,22 +4,12 @@
  * Every condition in a match must be true. In a list of matches, one is enough.
  * Conditions, values and options are described in docs/rules.md.
  */
+import { ATTACK_TEXT } from './attack-text.js';
+
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
-
-/**
- * A rule for any text that a visitor can send: fields except passwords, names of files, and the path.
- * In payment results the text is only recorded.
- */
-function attackText(name, patterns) {
-  return {
-    name,
-    match: [{ field: { '*': patterns }, except: PASSWORDS }, { file: patterns }, { path: patterns }],
-    logOnlyWhen: { paymentResult: true },
-  };
-}
 
 function isBadQuantity(value, { site }) {
   return /\S/.test(value) && !(/^\s*\d{1,6}(\.\d{1,3})?\s*$/.test(value) && Number(value) <= site.maxQuantity);
@@ -78,32 +68,18 @@ export const RULES = [
     match: { paymentResult: true, body: [[['add-to-cart', 'woocommerce-*-nonce'], '*']] },
   },
 
-  // ---------- Attack text in any field ----------
-  attackText('script-injection', [
-    /<\s{0,20}\/?\s{0,20}(script|iframe|object|embed|svg|math|link|meta|base|form|style)\b/i, // tags that run or load code
-    /<[a-z][^>]{0,500}[\s"'/]on[a-z]{3,20}\s{0,20}=/i, // <img onerror=
-    /\bon(error|load|click|focus|mouseover|toggle|pointer\w{2,8}|animation\w{3,9})\s*=\s*["'\w]/i, // onload= that breaks out of a tag
-    /\b(j\s?a\s?v\s?a|v\s?b)\s?s\s?c\s?r\s?i\s?p\s?t\s*:/i, // javascript:
-  ]),
-  attackText('sql-injection', [
-    /(\b|\d)union(\s|\(|\*\/|\/\*!\d*|\/\*.{0,100}?\*\/){1,20}((all|distinct)(\s|\(|\*\/|\/\*!\d*|\/\*.{0,100}?\*\/){1,20})?select\b/i, // union select
-    /\(\s*select\s*(\*|\(|@@|0x|null\b|\d+\s*(,|from\b|where\b|--|#|limit\b)|[\w.`]+\s*\()/i, // (select ...
-    /\b(sleep|benchmark|pg_sleep)\s*\(\s*[\d(]/i, // sleep(5)
-    /\b(extractvalue|updatexml|load_file)\s*\(/i,
-    /\binformation_schema\b|\binto\s+(out|dump)file\b|\bwaitfor\s+delay\b|\bdrop\s+table\b/i,
-    /['"`]\s{0,20}\){0,5}\s{0,20}(or|and)\s{1,20}\({0,5}\s{0,20}(?<quote>['"`]?)(?<word>\w+)\k<quote>\s*(=|like\b)\s*\k<quote>?\k<word>\b/i, // ' or 1=1
-  ]),
-  attackText('path-traversal', [
-    /(^|[/\\=\s"'])\.\.[/\\]/, // ../
-    /\/etc\/(passwd|shadow)|\bwp-config\b/i,
-    /\b(php|phar|zip|data|expect|glob|file|gopher|dict):\/\//i,
-  ]),
-  attackText('php-code', [
-    /<\?(php|=)/i,
-    /\b(shell_exec|passthru|proc_open|call_user_func(_array)?|create_function|file_put_contents|base64_decode|gzinflate|str_rot13|phpinfo)\s*\(/i,
-    /\b(eval|assert|system|exec|popen)\s*\(\s*(['"$]|\w+\s*\()/i,
-  ]),
-  attackText('object-injection', /(^|[;{"'\s&=|:])[OC]:\+?\d+:"[\w\\]+":\d+:/), // serialized PHP object
+  // ---------- Attack text ----------
+  ...Object.entries(ATTACK_TEXT).map(([name, patterns]) => ({
+    name,
+    match: [{ field: { '*': patterns }, except: PASSWORDS }, { file: patterns }, { path: patterns }],
+    logOnlyWhen: { paymentResult: true }, // a real payment must never be lost
+  })),
+  {
+    name: 'header-attack', // some plugins save cookies and headers, or use them in the database
+    appliesToStaff: true,
+    match: { header: { '*': Object.values(ATTACK_TEXT).flat() }, except: ['authorization', 'origin'] },
+    logOnlyWhen: { paymentResult: true },
+  },
 
   // ---------- Uploads ----------
   {

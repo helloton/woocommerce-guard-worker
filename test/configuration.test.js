@@ -127,8 +127,9 @@ describe('the SITES variable', () => {
     expect(log.errors).toMatchObject([{ guard: 'error', host: 'www.example.com', path: '/' }]);
   });
 
-  it('is not needed for a normal page view', async () => {
-    await expectPass('/shop/', { env: { SITES: '{"one.test":' } });
+  it('with a mistake lets page views pass too', async () => {
+    expect(await visit('{"one.test":', '/shop/')).toBe('passed');
+    expect(wordpress.requests).toHaveLength(1);
   });
 });
 

@@ -9,14 +9,14 @@ One Worker protects every store in a Cloudflare account, and it is built to fit 
 
 The Cloudflare WAF sees addresses and headers. This Worker also reads what is inside a form, so it can stop:
 
-| Kind              | Examples                                                                                 |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Slider Revolution, Duplicator        |
-| Permission tricks | REST API through a form, method override, sign-up as administrator                       |
-| Attack text       | Script and SQL injection, path traversal, PHP code, serialized objects, also when hidden |
-| Uploads           | Files that can run on the server, file types that the store does not want                |
-| Abnormal orders   | Orders that skip the checkout page, wrong quantities, links in names                     |
-| Floods            | Too many orders or forms per minute from one visitor                                     |
+| Kind              | Examples                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Slider Revolution, Duplicator       |
+| Permission tricks | REST API through a form, method override, sign-up as administrator                      |
+| Attack text       | Script and SQL injection, path traversal, PHP code, serialized objects, also in headers |
+| Uploads           | Files that can run on the server, file types that the store does not want               |
+| Abnormal orders   | Orders that skip the checkout page, wrong quantities, links in names                    |
+| Floods            | Too many orders or forms per minute from one visitor                                    |
 
 Customers, search engines, payment gateways and store staff are not affected. When the Worker fails or the daily quota
 runs out, requests go straight to the store.
@@ -43,8 +43,8 @@ Every push to `main` is tested and deployed by Cloudflare. See [Operations](docs
 
 ```text
 src/
-  index.js            Entry point: passes page views, checks everything else, writes the log
-  config/             Default settings, rules, messages, and how to recognise orders and payments
+  index.js            Entry point: checks a request, then forwards or answers it, and writes the log
+  config/             Default settings, rules, attack text, messages, and how to recognise orders
   engine/             Rule language, settings per store, and the loop that runs the rules
   request/            Reads forms, JSON and uploads the way PHP does
   checks/             Limits per minute, and confirmation of store staff

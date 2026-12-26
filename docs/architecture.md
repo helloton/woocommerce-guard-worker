@@ -4,8 +4,7 @@
 flowchart LR
   Visitor --> WAF[Cloudflare WAF]
   WAF --> Guard{WooCommerce Guard}
-  Guard -->|page view| Store[(WooCommerce)]
-  Guard -->|checked| Store
+  Guard -->|checked| Store[(WooCommerce)]
   Guard -->|stopped| Reply[Reply with a reference]
   Guard -.->|who is this?| Store
 ```
@@ -15,18 +14,19 @@ the WAF cannot see on the Free plan: the content of forms.
 
 ## The path of a request
 
-1. **Page views pass at once.** A `GET` without `?` carries no data, so there is nothing to check. The REST API and
-   addresses with encoded letters are the exception, because they can hide something.
-2. **Settings.** `engine/site.js` finds the entry of the store in `SITES` and prepares its rules once.
-3. **Facts.** `request/visit.js` and `request/body.js` describe the request in the words that rules use.
-4. **Rules.** `engine/inspect.js` runs the rules. Limits and the question to WordPress come last, because they cost most.
-5. **Result.** The request goes on unchanged, or `response/deny.js` answers.
+1. **Settings.** `engine/site.js` finds the entry of the store in `SITES` and prepares its rules once.
+2. **Facts.** `request/visit.js` and `request/body.js` describe the request in the words that rules use.
+3. **Rules.** `engine/inspect.js` runs the rules. Limits and the question to WordPress come last, because they cost most.
+4. **Result.** The request goes on unchanged, or `response/deny.js` answers.
 
 ## Decisions
 
 **Read forms exactly like PHP.** An attack works only when WordPress sees it, so this Worker must see the same. Field
 names follow the rules of PHP: `rest.route`, `rest[route` and `rest_route%00x` all become `rest_route`. Forms with files
 are accepted only in the layout that browsers send, because PHP reads other layouts in surprising ways.
+
+**Check every request the same way.** A page view looks harmless, but plugins also read cookies and headers. The check
+costs about 0.1 ms of CPU, and a shortcut for page views would be a way around it.
 
 **Fail open.** A mistake in the settings, an error in the code or an empty quota lets requests pass. A shop that cannot
 sell is worse than a missing extra layer. Every such error is in the log.

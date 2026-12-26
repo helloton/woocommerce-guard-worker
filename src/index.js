@@ -16,9 +16,6 @@ export default {
     // If this Worker fails, the request goes straight to the store
     ctx.passThroughOnException();
 
-    // A normal page view carries no data, so it passes at once and uses almost no CPU
-    if (isPlainPageView(request)) return fetch(request);
-
     const url = new URL(request.url);
     const visit = { data: null };
     const forward = () => fetch(request, visit.data ? { body: visit.data } : undefined);
@@ -38,11 +35,6 @@ export default {
     return hit.block ? deny(visit, hit.rule) : forward();
   },
 };
-
-/** Letters of an address may be encoded to hide it. Letters outside ASCII, such as Thai, are always encoded. */
-function isPlainPageView({ method, url }) {
-  return (method === 'GET' || method === 'HEAD') && !/\?|\/wp-json\/|%[2-7]/.test(url);
-}
 
 /** One entry per stopped request. It names the field, never its content, so no personal data ends up in the log. */
 function writeLog(visit, { rule, field, block }) {
