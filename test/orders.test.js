@@ -21,6 +21,12 @@ describe('orders that do not come from the checkout page', () => {
     ['order behind another action', 'order-origin', '/?wc-ajax=x&wc-ajax=checkout', order({}, { cookie: SESSION })],
     ['order action with a space', 'form-format', '/?wc-ajax=%20checkout', order()],
     [
+      'checkout without JavaScript, from another site',
+      'order-origin',
+      '/checkout/',
+      { form: { ...ORDER, woocommerce_checkout_place_order: 'Place order' }, headers: { cookie: SESSION } },
+    ],
+    [
       'one-click checkout from another site',
       'order-origin',
       '/product/bag/',
@@ -76,5 +82,9 @@ describe('quantity', () => {
 
   it('exactly the limit is fine', async () => {
     await expectPass('/?add-to-cart=12&quantity=999');
+  });
+
+  it('is free text in a form that has nothing to do with the cart', async () => {
+    await expectPass('/contact/', { form: { quantity: 'about 20 bags' }, headers: CUSTOMER });
   });
 });

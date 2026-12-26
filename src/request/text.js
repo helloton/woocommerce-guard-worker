@@ -1,5 +1,5 @@
 /** Reads a plain form or JSON */
-import { createField } from './field.js';
+import { checkName, createField, listFields } from './field.js';
 
 const TOO_MANY = { problem: 'too-many-fields' };
 
@@ -8,7 +8,10 @@ export function parseText(data, type, { maxFields }) {
   const text = new TextDecoder().decode(data);
   if (type === 'application/x-www-form-urlencoded') {
     if (text.split('&', maxFields + 1).length > maxFields) return TOO_MANY;
-    return { body: Array.from(new URLSearchParams(text), ([name, value]) => createField(name, value)) };
+    const body = listFields(new URLSearchParams(text));
+    // Some plugins read JSON whatever the type says, so JSON sent as a form is read both ways
+    if (/^\s*[[{]/.test(text)) body.push(...(parseJson(text, maxFields) || []));
+    return { body };
   }
   const body = parseJson(text, maxFields) || [createField('body', text)];
   return body.length > maxFields ? TOO_MANY : { body };
@@ -31,6 +34,8 @@ function collect(value, name, fields, maxFields) {
     fields.push(createField(name, String(value)));
     return;
   }
-  for (const [key, child] of Object.entries(value))
+  for (const [key, child] of Object.entries(value)) {
+    fields.push(...checkName(key));
     collect(child, Array.isArray(value) ? name : key, fields, maxFields);
+  }
 }

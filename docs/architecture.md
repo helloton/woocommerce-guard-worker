@@ -15,7 +15,8 @@ the WAF cannot see on the Free plan: the content of forms.
 
 ## The path of a request
 
-1. **Page views pass at once.** A `GET` without `?` carries no data, so there is nothing to check.
+1. **Page views pass at once.** A `GET` without `?` carries no data, so there is nothing to check. The REST API and
+   addresses with encoded letters are the exception, because they can hide something.
 2. **Settings.** `engine/site.js` finds the entry of the store in `SITES` and prepares its rules once.
 3. **Facts.** `request/visit.js` and `request/body.js` describe the request in the words that rules use.
 4. **Rules.** `engine/inspect.js` runs the rules. Limits and the question to WordPress come last, because they cost most.

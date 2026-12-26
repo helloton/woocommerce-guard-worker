@@ -39,8 +39,9 @@ export default {
   },
 };
 
+/** Letters of an address may be encoded to hide it. Letters outside ASCII, such as Thai, are always encoded. */
 function isPlainPageView({ method, url }) {
-  return (method === 'GET' || method === 'HEAD') && !url.includes('?') && !url.includes('/wp-json/');
+  return (method === 'GET' || method === 'HEAD') && !/\?|\/wp-json\/|%[2-7]/.test(url);
 }
 
 /** One entry per stopped request. It names the field, never its content, so no personal data ends up in the log. */

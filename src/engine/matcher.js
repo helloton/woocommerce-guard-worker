@@ -23,7 +23,9 @@ function createCondition(name, want, isExcepted) {
     case 'file': {
       const test = createTester(want);
       return (visit) =>
-        visit.files.some((file) => file.value !== '' && test(file.value, visit) && remember(visit, file));
+        visit.files.some(
+          (file) => file.value !== '' && (test(file.value, visit) || test(file.text, visit)) && remember(visit, file),
+        );
     }
     case 'header':
       return createLookup(want, (visit, key) => visit.request.headers.get(key));

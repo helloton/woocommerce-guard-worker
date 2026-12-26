@@ -7,11 +7,18 @@
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
 const RUNS_ON_SERVER =
-  /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(\.|$)/i;
+  /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
-/** A rule for the text of any field except passwords. In payment results the text is only recorded. */
+/**
+ * A rule for any text that a visitor can send: fields except passwords, names of files, and the path.
+ * In payment results the text is only recorded.
+ */
 function attackText(name, patterns) {
-  return { name, match: { field: { '*': patterns }, except: PASSWORDS }, logOnlyWhen: { paymentResult: true } };
+  return {
+    name,
+    match: [{ field: { '*': patterns }, except: PASSWORDS }, { file: patterns }, { path: patterns }],
+    logOnlyWhen: { paymentResult: true },
+  };
 }
 
 function isBadQuantity(value, { site }) {
@@ -26,7 +33,6 @@ export const RULES = [
   // ---------- Requests that no customer sends ----------
   {
     name: 'too-large',
-    appliesToStaff: true,
     match: { problem: 'too-large' },
     status: 413,
     message: ({ site }) => 'The file is too large. Please use a file under ' + site.maxUploadMB + ' MB.',
@@ -53,6 +59,13 @@ export const RULES = [
   },
   { name: 'rest-route', match: { field: { rest_route: '*' } } }, // REST API through a form or an encoded query
   { name: 'method-override', match: { path: '*/wp-json/*', header: { 'x-http-method-override': '*' } } },
+  {
+    name: 'user-scan', // collects the names of accounts, to guess their passwords later
+    match: [
+      { query: { author: /^[\d\s,-]+$/ }, not: { path: '/wp-admin/*' } },
+      { path: '*/wp-json/wp/v2/users*', not: { header: { authorization: '*' } } },
+    ],
+  },
   {
     name: 'staff-role',
     match: [
@@ -114,7 +127,6 @@ export const RULES = [
   { name: 'order-origin', appliesToStaff: true, match: { order: true, sameSite: false } },
   {
     name: 'order-session',
-    appliesToStaff: true,
     match: { order: 'classic', not: { cookie: ['*wp_woocommerce_session_*', '*wordpress_logged_in_*'] } },
   },
   {

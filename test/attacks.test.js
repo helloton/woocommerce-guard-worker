@@ -1,7 +1,7 @@
 /** Requests that must never reach WooCommerce */
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
-import { AJAX, CUSTOMER, expectPass, expectStop, log } from './support/store.js';
+import { AJAX, CUSTOMER, expectPass, expectStop, log, send, wordpress } from './support/store.js';
 
 const EXPLOIT = 'fusion_get_widget_markup';
 const FEEDBACK = '/wp-json/contact-form-7/v1/contact-forms/5/feedback';
@@ -126,6 +126,11 @@ describe('ways around WordPress permissions', () => {
       '/my-account/',
       { form: { 'wp_capabilities[administrator]': '1' }, headers: CUSTOMER },
     ],
+    ['names of accounts by number', 'user-scan', '/?author=1', {}],
+    ['names of accounts by number, with an encoded letter', 'user-scan', '/?%61uthor=1', {}],
+    ['names of accounts by number, as a list', 'user-scan', '/shop/?author[]=2', {}],
+    ['names of accounts through the REST API', 'user-scan', '/wp-json/wp/v2/users', {}],
+    ['names of accounts through an encoded address', 'user-scan', '/%77p-json/wp/v2/users/1', {}],
     [
       'login through a payment result address',
       'payment-result-misuse',
@@ -209,6 +214,30 @@ describe('attack text', () => {
   });
 
   it.each([
+    ['name of a field', { form: '%3Cscript%3E=1' }],
+    ['key of a list', { form: 'a[1+union+select+1]=1' }],
+    ['name in a form with files', { files: [['<script>', '1']] }],
+    ['name of a file field', { files: [['<script>', 'x', 'a.jpg']] }],
+    ['name of a file', { files: [['slip', 'x', '<img src=x onerror=alert(1)>.jpg']] }],
+    ['encoded name of a file', { files: [['slip', 'x', '%3Cscript%3E.jpg']] }],
+    ['folder in the name of a file', { files: [['slip', 'x', '../../a.jpg']] }],
+    ['key in JSON', { json: { list: [{ '<script>': { a: 1 } }] } }],
+    ['JSON sent as a form', { form: '{"a":"\' or 1=1"}' }],
+    ['list in JSON sent as a form', { form: ' ["\\u003cscript\\u003e"]' }],
+  ])('is found in an unusual place: %s', async (_, options) => {
+    const { rule } = await send('/', { ...options, headers: CUSTOMER });
+    expect(rule).toMatch(/-injection$|^path-traversal$/);
+    expect(wordpress.requests).toEqual([]);
+  });
+
+  it.each(['/?a[%3Cscript%3E]=1', '/wp-json/x/v1/item/%3Cscript%3E', '/shop/%3Cscript%3E/'])(
+    'is found in the address: %s',
+    async (path) => {
+      await expectStop('script-injection', path);
+    },
+  );
+
+  it.each([
     ['tags', '<a '.repeat(50000)],
     ['spaces', "'" + ' '.repeat(240000) + 'x'],
     ['comments', 'union' + '/*'.repeat(60000)],
@@ -219,16 +248,32 @@ describe('attack text', () => {
   ])('text made to slow down the search does not: %s', { timeout: 5000 }, async (_, text) => {
     await expectPass('/', { form: { a: text }, headers: CUSTOMER });
   });
+
+  it('JSON with very many levels does not break the search', { timeout: 5000 }, async () => {
+    const levels = 100_000;
+    const raw = '['.repeat(levels) + ']'.repeat(levels);
+    await expectPass('/', { raw, type: 'application/json', headers: CUSTOMER });
+    await expectStop('script-injection', '/', { raw: raw + '<script>', type: 'application/json', headers: CUSTOMER });
+  });
 });
 
 describe('uploads', () => {
-  it.each(['shell.php', 'shell.php.jpg', 'image.svg', 'page.html', 'note.docx', 'noextension'])(
-    '%s is refused',
-    async (name) => {
-      const { text } = await expectStop('upload-type', AJAX, { files: [['file', 'content', name]], headers: CUSTOMER });
-      expect(text).toContain('Please attach an image or PDF.');
-    },
-  );
+  it.each([
+    'shell.php',
+    'shell.php.jpg',
+    'shell.php;.jpg',
+    'shell.php .jpg',
+    'shell%2Ephp%00.jpg',
+    'shell.PhP7',
+    'image.svg',
+    'page.html',
+    'note.docx',
+    'noextension',
+    '.htaccess',
+  ])('%s is refused', async (name) => {
+    const { text } = await expectStop('upload-type', AJAX, { files: [['file', 'content', name]], headers: CUSTOMER });
+    expect(text).toContain('Please attach an image or PDF.');
+  });
 
   it.each(['photo.JPG', 'slip.pdf', 'image.webp', 'IMG_1.HEIC'])('%s is accepted', async (name) => {
     await expectPass(AJAX, { files: [['file', 'content', name]], headers: CUSTOMER });

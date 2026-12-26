@@ -47,6 +47,25 @@ describe('forms', () => {
     expect(headers.get('retry-after')).toBe('60');
   });
 
+  it('counts the forms of every known plugin', async () => {
+    const actions = [
+      'elementor_pro_forms_send_form',
+      'et_pb_submit_subscribe_form',
+      'fluentform_submit',
+      'forminator_submit_form_custom-forms',
+      'frm_entries_create',
+      'nf_ajax_submit',
+      'seed_comfirm_submit',
+      'seed_confirm',
+      'sgpb_subscription_submission',
+      'wpcf7-submit',
+      'wpforms_submit',
+    ];
+    const form = (i) => ({ form: { action: actions[i % actions.length] }, headers: CUSTOMER, ip: '198.51.100.6' });
+    await repeat(20, (i) => expectPass(AJAX, form(i)));
+    await expectStop('form-rate', AJAX, form(20));
+  });
+
   it('does not count other background requests', async () => {
     const form = { action: 'sbi_resized_images_submit', x: '1' };
     await repeat(25, () => expectPass(AJAX, { form, headers: CUSTOMER, ip: '198.51.100.5' }));

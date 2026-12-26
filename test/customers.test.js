@@ -70,6 +70,8 @@ describe('page views', () => {
     ['static file', '/favicon.ico'],
     ['static file with version', '/wp-includes/js/jquery/jquery.min.js?ver=3.6.0'],
     ['REST API start page', '/wp-json/'],
+    ['posts of an author by name', '/blog/?author=ann'],
+    ['address with a space', '/product/bag%20one/'],
   ])('%s', async (_, path) => {
     await expectPass(path);
   });
@@ -239,6 +241,13 @@ describe('accounts and forms', () => {
       '/',
       { raw: 'visible for 12 seconds', type: 'text/plain;charset=UTF-8', headers: CUSTOMER },
     ],
+    ['form with Thai field names', AJAX, { form: { [THAI_NAME]: THAI_NAME }, headers: CUSTOMER }],
+    ['form with a name that starts like JSON', AJAX, { form: '[0]=a&{b}=c', headers: CUSTOMER }],
+    [
+      'photo with a Thai name and signs',
+      AJAX,
+      { files: [['slip', 'x', `${THAI_NAME} (1) %22A&B%22 #2.JPG`]], headers: CUSTOMER },
+    ],
     ['form without content', AJAX, { form: '', headers: CUSTOMER }],
     ['request without content', AJAX, { method: 'POST', headers: CUSTOMER }],
   ])('%s', async (_, path, options) => {
@@ -311,6 +320,11 @@ describe('payment gateways and other programs', () => {
     [
       'stock system that reads orders',
       '/wp-json/wc/v3/orders?search=a',
+      { headers: { authorization: 'Basic eDp5' }, country: 'US' },
+    ],
+    [
+      'program with a login that reads accounts',
+      '/wp-json/wp/v2/users?per_page=100',
       { headers: { authorization: 'Basic eDp5' }, country: 'US' },
     ],
     [

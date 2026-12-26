@@ -5,6 +5,8 @@ import { AJAX, CUSTOMER, STORE, expectPass, expectStop, wordpress } from './supp
 
 const ADMIN_COOKIE = `wordpress_sec_${'a'.repeat(32)}=x; `;
 const PAGE = '<iframe src="https://youtube.com/x"></iframe><script>1</script>';
+const CHECKOUT = '/?wc-ajax=checkout';
+const ORDER = { 'woocommerce-process-checkout-nonce': 'abc' };
 
 /** Headers of a member of staff. The name keeps the tests apart, because a confirmed login is remembered. */
 const staff = (name, adminCookie = ADMIN_COOKIE) => ({
@@ -45,13 +47,29 @@ describe('staff', () => {
       await expectPass('/wp-admin/async-upload.php', { files, headers: staff('5'), ip: '203.0.113.77' });
   });
 
+  it('may read accounts', async () => {
+    await expectPass('/wp-json/wp/v2/users/me', { headers: staff('10') });
+    await expectPass('/wp-admin/edit.php?post_type=product&author=1', { headers: staff('10') });
+  });
+
   it('may use the REST API with a method override', async () => {
     const headers = { ...staff('6'), 'x-http-method-override': 'PUT' };
     await expectPass('/wp-json/wp/v2/pages/1', { json: { title: 'a' }, headers });
   });
 
-  it('must follow the rules for orders like everyone else', async () => {
-    await expectStop('order-quantity', '/cart/', { form: { product_id: '1', quantity: '-5' }, headers: staff('7') });
+  it.each([
+    ['order-quantity', '/cart/', { product_id: '1', quantity: '-5' }, {}],
+    ['order-origin', CHECKOUT, ORDER, { origin: 'https://evil.example' }],
+    ['order-nonce', CHECKOUT, { billing_first_name: 'Ann' }, {}],
+    ['order-field', CHECKOUT, { ...ORDER, billing_first_name: 'WIN http://spam.example' }, {}],
+  ])('must follow the rule %s like everyone else', async (rule, path, form, headers) => {
+    await expectStop(rule, path, { form, headers: { ...staff('7'), ...headers } });
+  });
+
+  it('may place no more orders in a minute than everyone else', async () => {
+    const order = { form: ORDER, headers: staff('9'), ip: '203.0.113.78' };
+    for (let i = 0; i < 8; i++) await expectPass(CHECKOUT, order);
+    await expectStop('order-rate', CHECKOUT, order);
   });
 });
 

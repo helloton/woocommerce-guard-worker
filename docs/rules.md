@@ -7,12 +7,13 @@ one that matches decides. A rule that only records does not hide a later rule th
 
 | Rule                    | Stops                                                              | Staff |
 | ----------------------- | ------------------------------------------------------------------ | ----- |
-| `too-large`             | Forms and files above the limits                                   | yes   |
+| `too-large`             | Forms and files above the limits                                   | no    |
 | `too-many-fields`       | Forms with more fields than `maxFields`                            | no    |
 | `form-format`           | Forms built in a way that browsers never use, which can hide data  | no    |
 | `plugin-exploit`        | Known holes in popular plugins                                     | no    |
 | `rest-route`            | REST API calls hidden in a form or an encoded address              | no    |
 | `method-override`       | REST API calls that hide their real method                         | no    |
+| `user-scan`             | Attempts to collect the names of accounts                          | no    |
 | `staff-role`            | Forms that ask for a staff role                                    | no    |
 | `payment-result-misuse` | Logins and carts sent through the address for payment results      | no    |
 | `script-injection`      | JavaScript and HTML that runs code                                 | no    |
@@ -23,14 +24,17 @@ one that matches decides. A rule that only records does not hide a later rule th
 | `upload-type`           | Files that can run, or that are not in `uploadTypes`               | no    |
 | `order-quantity`        | Quantities that are negative, malformed or above `maxQuantity`     | yes   |
 | `order-origin`          | Orders that do not come from a page of the store                   | yes   |
-| `order-session`         | Orders without a shopping session                                  | yes   |
+| `order-session`         | Orders without a shopping session                                  | no    |
 | `order-nonce`           | Orders without the security code of the checkout page              | yes   |
 | `order-field`           | Links, HTML or line breaks in names, addresses and phone numbers   | yes   |
 | `order-rate`            | More than 8 orders per minute from one visitor                     | yes   |
 | `form-rate`             | More than 20 forms, uploads or coupons per minute from one visitor | no    |
 
-"Staff" says whether the rule also applies to store staff. In payment results from a gateway, the five rules for attack
-text only record, so that a real payment is never lost.
+"Staff" says whether the rule also applies to store staff.
+
+The five rules for attack text, from `script-injection` to `object-injection`, look at the values and names of fields,
+the names of files, and the path. In payment results from a gateway they only record, so that a real payment is never
+lost.
 
 ## Write a rule
 

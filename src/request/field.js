@@ -1,7 +1,17 @@
-/** One form field or uploaded file, with its name the way PHP sees it */
+/** Form fields and uploaded files, with their names the way PHP sees them */
+
+/** Lists the fields of a form or an address, given as pairs of name and value */
+export function listFields(pairs) {
+  return Array.from(pairs).flatMap(([name, value]) => [createField(name, value), ...checkName(name)]);
+}
+
+/** An attack can also hide in a name, so an unusual name is listed as one more value */
+export function checkName(rawName) {
+  return /^[\w.:[\]-]*$/.test(rawName) ? [] : [createField('(name)', rawName)];
+}
 
 /**
- * PHP cuts a name at NUL, drops spaces before it, and turns dots and spaces into _.
+ * One field or file. PHP cuts a name at NUL, drops spaces before it, and turns dots and spaces into _.
  *
  * @param {string} rawName
  * @param {string} value

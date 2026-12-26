@@ -2,8 +2,9 @@
 
 All settings live in one variable of the Worker, named `SITES`. No code change is needed to add a store.
 
-In the Cloudflare dashboard, open the Worker, then **Settings > Variables and secrets > Add**, choose the type **JSON**
-and the name `SITES`. Deployments keep the value, because `keep_vars` is on in `wrangler.jsonc`.
+In the Cloudflare dashboard, open the Worker, then **Settings > Variables and secrets > Add variable**. Enter the key
+`SITES` and the settings as the value. The type can be **Text** or **JSON**. Deployments keep the value, because
+`keep_vars` is on in `wrangler.jsonc`.
 
 ```json
 {

@@ -4,7 +4,7 @@
  * Accepts only the standard layout that browsers send, because PHP may read any other layout differently.
  * Then an attack could be visible to WordPress but not to this Worker.
  */
-import { createField } from './field.js';
+import { checkName, createField } from './field.js';
 
 const CR = 13;
 const LF = 10;
@@ -50,6 +50,7 @@ export function parseMultipart(data, type, { maxFields, maxFormKB }) {
     at = findMark(data, start);
     // A mark must start a new line. In the middle of a line it hides data.
     if (at <= start || data[at - 1] !== LF) return ODD;
+    body.push(...checkName(part.name));
     if (part.filename !== undefined) {
       files.push(createField(part.name, part.filename));
       continue;

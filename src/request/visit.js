@@ -1,7 +1,7 @@
 /** Describes a request in the words that rules use, see docs/rules.md */
 import { ORDERS, PAYMENT_RESULT } from '../config/traffic.js';
 import { createMatcher } from '../engine/matcher.js';
-import { createField, decode } from './field.js';
+import { decode, listFields } from './field.js';
 
 const orderKinds = Object.entries(ORDERS).map(([kind, match]) => ({ kind, isMatch: createMatcher(match) }));
 const isPaymentResult = createMatcher(PAYMENT_RESULT);
@@ -26,7 +26,7 @@ export function describeVisit(request, url, site) {
     ray: header('cf-ray'), // the ID of this request in every Cloudflare log
     type: header('content-type').split(/[;, ]/)[0].toLowerCase(), // cut the way PHP does
     size: bodySize(request),
-    query: Array.from(url.searchParams, ([name, value]) => createField(name, value)),
+    query: listFields(url.searchParams),
     body: [],
     files: [],
     problem: null,
