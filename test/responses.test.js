@@ -1,0 +1,92 @@
+/** What a visitor sees after a request was stopped */
+import { exports } from 'cloudflare:workers';
+import { describe, expect, it } from 'vitest';
+import { AJAX, CUSTOMER, STORE, send } from './support/store.js';
+
+const SECURITY =
+  'This request was stopped by our security check. Please review your details and try again, or contact us.';
+
+describe('format', () => {
+  it('the checkout page gets the error in the form that WooCommerce shows', async () => {
+    const { status, text, headers } = await send('/?wc-ajax=checkout', {
+      form: { a: '1' },
+      headers: { origin: STORE },
+    });
+    expect(status).toBe(200);
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(JSON.parse(text)).toEqual({
+      result: 'failure',
+      messages:
+        '<ul class="woocommerce-error" role="alert"><li>This checkout page has expired. Please reload the page and try again.<br>Ref: abc123</li></ul>',
+      refresh: false,
+      reload: false,
+    });
+  });
+
+  it.each([
+    ['background request', AJAX + '?action=duplicator_download'],
+    ['shop action', '/?wc-ajax=get_x&s=%3Cscript%3E'],
+    ['REST API', '/wp-json/x?s=%3Cscript%3E'],
+  ])('%s gets JSON', async (_, path) => {
+    const { status, text, headers } = await send(path);
+    expect(status).toBe(403);
+    expect(headers.get('content-type')).toContain('application/json');
+    expect(JSON.parse(text)).toEqual({ success: false, data: `${SECURITY} (Ref: abc123)` });
+  });
+
+  it('a browser gets a page', async () => {
+    const { status, text, headers } = await send('/?s=%3Cscript%3E');
+    expect(status).toBe(403);
+    expect(headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(text).toContain('<html lang="en">');
+    expect(text).toContain(`<h1>${SECURITY}</h1>`);
+    expect(text).toContain('Ref: abc123');
+    expect(text).toContain('<a href="/">www.example.com</a>');
+  });
+
+  it('never contains anything the visitor sent', async () => {
+    const { text } = await send('/?s=%3Cscript%3Emine', { headers: { 'cf-ray': '"><script>mine' } });
+    expect(text).not.toContain('<script');
+    expect(text).not.toContain('mine');
+  });
+
+  it('does not name the rule, which would help an attacker', async () => {
+    const { rule, text, headers } = await send('/?s=%3Cscript%3E');
+    expect(rule).toBe('script-injection');
+    expect(text + JSON.stringify([...headers])).not.toContain(rule);
+  });
+});
+
+describe('message', () => {
+  it.each([
+    [
+      'personal data',
+      '/?wc-ajax=checkout',
+      { form: { billing_city: '<b>', _wpnonce: 'x' }, headers: CUSTOMER },
+      'A name, address or phone field contains a link',
+    ],
+    [
+      'quantity',
+      '/cart/',
+      { form: { product_id: '1', quantity: '-1' }, headers: CUSTOMER },
+      'The quantity is not valid.',
+    ],
+    [
+      'limit',
+      AJAX,
+      { form: { action: 'seed_confirm' }, headers: CUSTOMER, ip: '198.51.100.55' },
+      'Too many attempts. Please wait a minute and try again.',
+    ],
+  ])('says what to do: %s', async (_, path, options, words) => {
+    let result = await send(path, options);
+    for (let i = 0; i < 20 && result.rule === 'passed'; i++) result = await send(path, options);
+    expect(result.text).toContain(words);
+  });
+});
+
+describe('the deployed Worker', () => {
+  it('answers through its real entry point', async () => {
+    const response = await exports.default.fetch(STORE + '/shop/');
+    expect(await response.text()).toBe('store page');
+  });
+});
