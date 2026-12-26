@@ -41,12 +41,18 @@ describe('attack text', () => {
 
   it.each([
     ['cookie', { cookie: LOGIN_ATTACK }],
+    ['encoded cookie', { cookie: 'wordpress_logged_in_1=%3Cscript%3E' }],
     ['name of the browser', { cookie: 'wordpress_logged_in_1=x', 'user-agent': '<script>' }],
   ])('does not reach WordPress through the question who is staff: %s', async (_, headers) => {
     const options = { form: { a: 'x'.repeat(70000), b: '<script>' }, headers: { ...CUSTOMER, ...headers } };
     await expectStop('script-injection', '/', options);
     expect(wordpress.staffChecks).toEqual([]);
   });
+});
+
+it('attack text in a header is also stopped for staff', async () => {
+  const headers = { cookie: 'wordpress_logged_in_1=STAFF', 'client-ip': '<script>' };
+  await expectStop('header-attack', '/', { headers });
 });
 
 describe('real browsers', () => {

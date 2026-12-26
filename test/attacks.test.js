@@ -97,6 +97,12 @@ describe('ways around WordPress permissions', () => {
     ['REST API with an encoded letter', 'rest-route', '/?%72est_route=/wp/v2/users', {}],
     ['REST API behind the name of a static file', 'rest-route', '/x.css?%72est_route=/wp/v2/users', {}],
     [
+      'REST API in JSON next to an empty value',
+      'rest-route',
+      '/',
+      { json: { a: null, rest_route: '/wp/v2/users' }, headers: CUSTOMER },
+    ],
+    [
       'REST API with a made-up login header',
       'rest-route',
       '/wp-json/wp/v2/x',
@@ -195,7 +201,8 @@ describe('attack text', () => {
     ['sql-injection', '1 /*!50000union*/ /*!50000select*/ 1'],
     ['sql-injection', '1 /*!union/**/select*/ 1'],
     ['sql-injection', 'x union distinct(select 1)'],
-    ['sql-injection', '1 and (select 1 from wp_users)'],
+    ['sql-injection', '1 and (select 1 from dual)'],
+    ['sql-injection', '1-(select(1))'],
     ['sql-injection', '1 and (select user_pass from wp_users limit 1)'],
     ['sql-injection', '1 in (select a from{x `shop`.`my_usermeta`})'],
     ['sql-injection', '1 and sleep(5)'],

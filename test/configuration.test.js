@@ -129,7 +129,8 @@ describe('the SITES variable', () => {
   });
 
   it('with an unknown name only records, and the log says which name', async () => {
-    const settings = { mode: 'blok', maxUploadMb: 5, rules: { 'order-rat': { mode: 'off' } } };
+    const rules = { 'order-rat': { mode: 'off' }, 'order-rate': { limitPerMinute: 9 } };
+    const settings = { mode: 'blok', maxUploadMb: 5, rules };
     expect(await visit({ 'three.test': settings }, SCRIPT, { host })).toBe('passed');
     expect(log.warnings).toMatchObject([{ guard: 'would-block' }]);
     expect(log.errors).toEqual([
