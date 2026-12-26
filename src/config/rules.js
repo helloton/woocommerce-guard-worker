@@ -63,7 +63,7 @@ export const RULES = [
         ],
       }, // Popup Builder: CVE-2023-6000
       { field: { '*': SHORTCODE }, not: { path: '*/wp-json/*' } }, // Avada: CVE-2024-13345, CVE-2024-13346
-      { field: { page: 'postman_*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
+      { field: { page: 'postman_*', log_id: '*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
       { field: { action: ['revslider_ajax_action', 'revslider_show_image'] } }, // Slider Revolution
       { path: '*/wp-json/sliderrevolution/*' }, // Slider Revolution: CVE-2024-34444
       { field: { action: 'duplicator_download' } }, // Duplicator: CVE-2020-11738

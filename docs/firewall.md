@@ -31,13 +31,16 @@ Set this up in the zone of a store before the Worker:
    (not http.cookie contains "wordpress_logged_in_" and (
      http.request.uri.path wildcard "*/wp-json/batch/*" or
      http.request.uri.path wildcard "*/wp-json/sliderrevolution/*" or
-     url_decode(http.request.uri, "r") wildcard "*page=postman*" or
-     any(lower(http.request.headers.names[*])[*] eq "x-http-method-override")))
+     (url_decode(http.request.uri, "r") wildcard "*page=postman*" and
+      url_decode(http.request.uri, "r") wildcard "*log_id=*")))
    ```
 
-   The last group needs a login cookie, because the editors of WordPress, WooCommerce and Slider Revolution send such
-   requests. A cookie can be faked, so the Worker checks these addresses again and asks WordPress whether the login is
-   real. A stock system that hides its method in `X-HTTP-Method-Override` needs an exception for `/wp-json/wc/`.
+   The last group needs a login cookie, because the editors of WordPress and Slider Revolution and the mail log of Post
+   SMTP send such requests. A cookie can be faked, so the Worker checks these addresses again and asks WordPress whether
+   the login is real.
+
+   Do not stop the header `X-HTTP-Method-Override`. The editors of WordPress and WooCommerce need it, and it gives an
+   attacker nothing.
 
 4. **Attack text in the address.** `url_decode` with `"r"` removes every layer of encoding, so one pattern is enough:
 

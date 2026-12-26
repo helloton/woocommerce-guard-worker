@@ -179,12 +179,16 @@ describe('mails that the store has sent', () => {
     ['on the home page', '/?' + MAIL],
     ['in wp-admin', '/wp-admin/admin.php?' + MAIL],
     ['through a background request', `${AJAX}?action=x&${MAIL}`],
-    ['with encoded letters', '/?%70age=%2570ostman_email_log&view=log&log_id=1'],
+    ['with encoded letters', '/?%70age=%2570ostman_email_log&view=log&log%5Fid=1'],
     ['with a space before the name', '/?+page=postman_email_log&view=log&log_id=1'],
     ['behind another page', '/shop/?page=2&' + MAIL],
   ])('are private: %s', async (_, path) => {
     await expectStop('plugin-exploit', path);
     await expectStop('plugin-exploit', path, { headers: MEMBER });
+  });
+
+  it('have a list that staff can open from a bookmark, because WordPress asks for a login there', async () => {
+    await expectPass('/wp-admin/admin.php?page=postman_email_log', { headers: { 'sec-fetch-site': 'none' } });
   });
 });
 
