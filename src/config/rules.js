@@ -1,15 +1,14 @@
 /**
  * The rules, from top to bottom. The first one that matches decides.
+ * The firewall stops everything that the address or a header alone gives away, see docs/firewall.md.
  *
  * Every condition in a match must be true. In a list of matches, one is enough.
  * Conditions, values and options are described in docs/rules.md.
  */
 import { ATTACKS, isAttack } from '../checks/attack.js';
-import { API_CLIENT } from './traffic.js';
 
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
-const NEEDS_KEY = /^(\/[\w-]+)?\/wp-json\/wc\/v\d/i; // some stock systems hide the method here, and WooCommerce asks for a key
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
@@ -32,12 +31,7 @@ export const RULES = [
   { name: 'too-many-fields', match: { problem: 'too-many-fields' } },
   {
     name: 'form-format',
-    match: [
-      { problem: 'form-format' },
-      { field: { 'wc-ajax': /[^\w-]/ } },
-      // WordPress would also read a form in a page view. One of unknown size never gets there.
-      { method: ['GET', 'HEAD'], size: { above: 0, below: Infinity }, not: API_CLIENT },
-    ],
+    match: [{ problem: 'form-format' }, { field: { 'wc-ajax': /[^\w-]/ } }],
   },
   {
     name: 'plugin-exploit',
@@ -54,15 +48,13 @@ export const RULES = [
       }, // Popup Builder: CVE-2023-6000
       { field: { action: ['revslider_ajax_action', 'revslider_show_image'] } }, // Slider Revolution
       { field: { action: 'duplicator_download' } }, // Duplicator: CVE-2020-11738
-      { header: { 'x-wcpay-platform-checkout-user': '*' } }, // WooPayments: CVE-2023-28121
     ],
   },
-  { name: 'rest-route', match: { field: { rest_route: '*' } } }, // REST API through a form or an encoded query
   {
-    name: 'method-override',
+    name: 'rest-route',
     match: [
-      { path: '*/wp-json/*', header: { 'x-http-method-override': '*' }, not: { path: NEEDS_KEY } },
-      { path: '*/wp-json/*', query: { _method: '*' }, not: { path: NEEDS_KEY } },
+      { field: { rest_route: '*' } }, // REST API through a form or an encoded query
+      { path: '*/wp-json/batch/*' }, // many calls in one, only for the editor. WordPress: CVE-2026-63030
     ],
   },
   {

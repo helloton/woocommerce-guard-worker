@@ -1,7 +1,8 @@
 # Rules
 
 The built-in rules are in [`src/config/rules.js`](../src/config/rules.js). They run from top to bottom, and the first
-one that matches decides. A rule that only records does not hide a later rule that stops.
+one that matches decides. A rule that only records does not hide a later rule that stops. What the address or a header
+alone gives away is stopped earlier, by the [firewall](firewall.md).
 
 ## Built-in rules
 
@@ -11,8 +12,7 @@ one that matches decides. A rule that only records does not hide a later rule th
 | `too-many-fields`       | Forms with more fields than `maxFields`                            | no    |
 | `form-format`           | Forms sent in a way that browsers never use, which can hide data   | no    |
 | `plugin-exploit`        | Known holes in popular plugins                                     | no    |
-| `rest-route`            | REST API calls hidden in a form or an encoded address              | no    |
-| `method-override`       | REST API calls that hide their real method                         | no    |
+| `rest-route`            | REST API calls hidden in a form, and many calls in one             | no    |
 | `user-scan`             | Attempts to collect the names of accounts                          | no    |
 | `staff-role`            | Forms that ask for a staff role                                    | no    |
 | `payment-result-misuse` | Logins and carts sent through the address for payment results      | no    |
@@ -71,8 +71,8 @@ All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rul
 | `except`                               | Field names that the rule never looks at                                |
 | `test`                                 | A function `(visit) => true` for any other check, only in code          |
 
-Field names are compared the way PHP sees them. Values are compared as sent, with hidden encoding removed, and without
-the comments that can split a command, such as `union/**/select`.
+Field names are compared the way PHP sees them. Values are compared as sent, with hidden encoding removed, also when
+several kinds lie on top of each other, and without the comments that can split a command, such as `union/**/select`.
 When a name must be a pattern, write pairs: `body: [[/^ref_\d+$/, '*']]`.
 
 ### Values

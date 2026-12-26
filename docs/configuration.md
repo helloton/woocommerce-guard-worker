@@ -35,8 +35,9 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 | `rules`          | `{}`     | Changes to rules by name                                                        |
 | `extraRules`     | `[]`     | More rules                                                                      |
 | `allow`          | `[]`     | Requests that are never stopped                                                 |
+| `crawlRules`     | see text | Lines for all crawlers in `robots.txt`                                          |
 
-The last three use the rule language, see [Rules](rules.md). An example:
+`rules`, `extraRules` and `allow` use the rule language, see [Rules](rules.md). An example:
 
 ```json
 {
@@ -49,9 +50,15 @@ The last three use the rule language, see [Rules](rules.md). An example:
 }
 ```
 
+`crawlRules` keeps crawlers away from filters, sort orders and cart links, and says that texts may be used for search and
+answers but not for training. The [default](../src/config/defaults.js) fits WooCommerce, Avada and YITH. An own list
+replaces it, and `[]` leaves `robots.txt` as it is. It has an effect only in the mode `"block"`.
+
 ## Add a store
 
-1. **Routes.** In the zone of the store, open **Workers Routes** and add these routes for the Worker. Choose
+1. **Firewall.** Set up the rules in [Firewall and Worker](firewall.md). The Worker does not repeat their checks.
+
+2. **Routes.** In the zone of the store, open **Workers Routes** and add these routes for the Worker. Choose
    **Fail open**, so the store keeps working when the daily quota runs out.
 
    ```text
@@ -59,7 +66,7 @@ The last three use the rule language, see [Rules](rules.md). An example:
    example.com/*
    ```
 
-2. **Save quota.** Add these routes with Worker **None**. They cover static files and WP-Cron, which need no check.
+3. **Save quota.** Add these routes with Worker **None**. They cover static files and WP-Cron, which need no check.
 
    ```text
    www.example.com/wp-content/*
@@ -67,28 +74,14 @@ The last three use the rule language, see [Rules](rules.md). An example:
    www.example.com/wp-cron.php*
    ```
 
-   WordPress may still answer below the first two folders, so a WAF rule in the same zone must block what the Worker
-   would have checked there:
+   Redirect rules for the favicon and the name without www [save more](firewall.md#save-quota).
 
-   ```text
-   (http.request.method eq "POST" and starts_with(http.request.uri.path, "/wp-content/")) or
-   (http.request.method eq "POST" and starts_with(http.request.uri.path, "/wp-includes/")) or
-   (http.request.uri wildcard r"/wp-content/*?*%*") or
-   (http.request.uri wildcard r"/wp-content/*?*select*") or
-   (http.request.uri wildcard r"/wp-includes/*?*%*") or
-   (http.request.uri wildcard r"/wp-includes/*?*select*") or
-   (http.request.uri.path wildcard r"*%3c*") or
-   (http.user_agent contains "<") or
-   (http.referer contains "<") or
-   (http.cookie wildcard r"*<script*") or
-   (http.cookie wildcard r"*sleep(*")
-   ```
+4. **Watch.** The store now runs in log mode. Read the [log](operations.md#read-the-log) for a few days.
 
-3. **Watch.** The store now runs in log mode. Read the [log](operations.md#read-the-log) for a few days.
-
-4. **Protect.** When no real customer was caught, add the store to `SITES` with `"mode": "block"`.
+5. **Protect.** When no real customer was caught, add the store to `SITES` with `"mode": "block"`.
 
 ## Quota
 
 The Workers Free plan allows 100,000 requests a day for all Workers and stores together, and 10 ms of CPU time per
 request. With the routes above, only pages, forms and background requests count. A page view needs about 0.1 ms.
+[Firewall and Worker](firewall.md#when-the-daily-quota-is-used-up) describes what happens when the quota is used up.

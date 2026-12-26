@@ -43,7 +43,7 @@ export const ATTACK_TEXT = {
     /\b(curl|wget)\s+(-[\w-]+\s+){0,5}['"]?(https?|ftp):\/\/|\/dev\/tcp\/|\bbash\s+-[ci]\b/i, // commands of the server
   ],
   'object-injection': [
-    /(^|[;{"'\s&=|:])[OC]:\+?\d+:\\*"[\w\\]+":\d+:/, // serialized PHP object
+    /\b[OC]:\+?\d+:\\*"[\w\\]+":\d+:/, // serialized PHP object
     /\bTzo[0-5x-z](OiJ|[MNO][DTjz]oi)/, // the same in Base64
   ],
 };

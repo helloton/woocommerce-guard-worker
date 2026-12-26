@@ -12,11 +12,13 @@ The Cloudflare WAF sees addresses and headers. This Worker also reads what is in
 | Kind              | Examples                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------- |
 | Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Slider Revolution, Duplicator       |
-| Permission tricks | REST API through a form, method override, sign-up as administrator                      |
+| Permission tricks | REST API through a form, many API calls in one, sign-up as administrator                |
 | Attack text       | Script and SQL injection, path traversal, PHP code, serialized objects, also in headers |
 | Uploads           | Files that can run on the server, file types that the store does not want               |
 | Abnormal orders   | Orders that skip the checkout page, wrong quantities, links in names                    |
 | Floods            | Too many orders or forms per minute from one visitor                                    |
+
+It also keeps crawlers away from endless filter pages, which saves quota and work for the web server.
 
 Customers, search engines, payment gateways and store staff are not affected. When the Worker fails or the daily quota
 runs out, requests go straight to the store.
@@ -35,6 +37,7 @@ Every push to `main` is tested and deployed by Cloudflare. See [Operations](docs
 ## Documentation
 
 - [Configuration](docs/configuration.md): add a store, all settings, routes and quota
+- [Firewall and Worker](docs/firewall.md): who checks what, and what happens when the daily quota is used up
 - [Rules](docs/rules.md): the built-in rules and how to write your own
 - [Architecture](docs/architecture.md): how a request is checked, and why it is built this way
 - [Operations](docs/operations.md): deployment, logs, false alarms, rollback
@@ -48,7 +51,7 @@ src/
   engine/             Rule language, settings per store, and the loop that runs the rules
   request/            Reads forms, JSON and uploads the way PHP does
   checks/             Attack text, limits per minute, and confirmation of store staff
-  response/           The reply that a visitor gets
+  response/           The reply that a visitor gets, and the lines for robots.txt
 test/                 One file per topic, with a stand-in for WordPress in test/support
 docs/                 Guides
 wrangler.jsonc        Worker configuration

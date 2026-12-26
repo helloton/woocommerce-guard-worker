@@ -39,13 +39,24 @@ export function listTexts(value) {
 
 const ENTITIES = { lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', lpar: '(', tab: '\t', newline: '\n' };
 
-/** Removes encoding that hides text: \u003c, \x3c, %3C (also twice), &#60;, &lt; and NUL */
+const LAYERS = 5; // more layers than any program removes
+
+/** Removes encoding that hides text, also when several kinds lie on top of each other */
 export function decode(value) {
-  let text = value.replace(/\\(?:u00|x)([0-7][0-9a-f])/gi, (_, hex) => fromHex(hex));
-  for (let round = 0; round < 2 && /%[0-9a-f]{2}/i.test(text); round++) {
-    text = text.replace(/(%[0-9a-f]{2})+/gi, decodePercent);
+  let text = value;
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const next = decodeLayer(text);
+    if (next === text) break;
+    text = next;
   }
-  return text
+  return text;
+}
+
+/** \u003c, \x3c, %3C, &#60;, &#x3c;, &lt; and NUL */
+function decodeLayer(value) {
+  return value
+    .replace(/(?<!\\)\\+(?:u00|x)([0-7][0-9a-f])/gi, (_, hex) => fromHex(hex))
+    .replace(/(%[0-9a-f]{2})+/gi, decodePercent)
     .replace(/&#(?:x0*([0-9a-f]{1,5})|0*(\d{1,6}));?/gi, (_, hex, decimal) =>
       hex ? fromHex(hex) : String.fromCodePoint(Number(decimal)),
     )

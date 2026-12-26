@@ -68,16 +68,6 @@ describe('known holes in plugins', () => {
     ],
     ['Slider Revolution', AJAX, { form: { action: 'revslider_show_image', img: 'x' }, headers: CUSTOMER }],
     ['Duplicator', `${AJAX}?action=duplicator_download&file=x`, {}],
-    [
-      'WooPayments login bypass',
-      '/wp-json/wp/v2/users',
-      { json: { a: 1 }, headers: { 'x-wcpay-platform-checkout-user': '1' } },
-    ],
-    [
-      'WooPayments login bypass without data',
-      '/wp-json/wp/v2/users',
-      { headers: { 'x-wcpay-platform-checkout-user': '1' } },
-    ],
   ])('%s', async (_, path, options) => {
     await expectStop('plugin-exploit', path, options);
   });
@@ -108,21 +98,9 @@ describe('ways around WordPress permissions', () => {
       '/wp-json/wp/v2/x',
       { form: { rest_route: '/wc/store/batch' }, headers: { authorization: 'x' } },
     ],
-    [
-      'method override',
-      'method-override',
-      '/wp-json/wp/v2/posts/1',
-      { headers: { 'x-http-method-override': 'DELETE' }, country: 'US' },
-    ],
-    ['method override in the address', 'method-override', '/wp-json/wp/v2/posts/1?%5Fmethod=DELETE', {}],
-    ['form in a page view', 'form-format', '/wp-json/x/v1/y', { headers: { 'content-length': '33' } }],
-    ['form in a HEAD request', 'form-format', '/', { method: 'HEAD', headers: { 'content-length': '33' } }],
-    [
-      'form in a page view with a made-up login header',
-      'form-format',
-      '/wp-json/x/v1/y/wp-json/wc/v3/orders',
-      { headers: { authorization: 'x', 'content-type': 'application/json', 'content-length': '33' } },
-    ],
+    ['many calls in one', 'rest-route', '/wp-json/batch/v1', { json: { requests: [{ path: '/wp/v2/posts' }] } }],
+    ['many calls in one, WordPress in a folder', 'rest-route', '/blog/wp-json/batch/v1/', { json: {} }],
+    ['many calls in one, written differently', 'rest-route', '/index.php/wp-json/%62atch/v1', { json: {} }],
     [
       'sign-up as administrator',
       'staff-role',

@@ -9,8 +9,9 @@ flowchart LR
   Guard -.->|who is this?| Store
 ```
 
-The WAF comes first. It stops bots, countries and bad addresses without using the Worker quota. The Worker checks what
-the WAF cannot see on the Free plan: the content of forms.
+The firewall comes first. It stops bots, countries and bad addresses without using the Worker quota. The Worker checks
+what the firewall cannot see on the Free plan: the content of forms. [Firewall and Worker](firewall.md) lists who does
+what.
 
 ## The path of a request
 
@@ -42,6 +43,9 @@ that uses their login.
 
 **Tell the visitor little, the owner everything.** The reply says what to do and shows a reference. The name of the rule
 is only in the log. The log names the field but never its content, so it holds no personal data.
+
+**Keep crawlers out of the filters.** Crawlers open every combination of filters and sort orders, and each one is a slow
+page with products that they already know. The Worker adds lines to `robots.txt` that ask them not to.
 
 **Start warm.** The first search with a pattern costs far more CPU than the next ones, and a request on the Free plan may
 use only 10 ms. So `engine/warm-up.js` checks a sample visit when the Worker starts, where 1 second is allowed.

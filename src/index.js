@@ -11,6 +11,7 @@ import { findSite } from './engine/site.js';
 import './engine/warm-up.js';
 import { describeVisit } from './request/visit.js';
 import { deny } from './response/deny.js';
+import { addCrawlRules, isRobotsTxt } from './response/robots.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -30,7 +31,7 @@ export default {
     } catch (error) {
       console.error({ message: 'guard error: ' + error, guard: 'error', host: url.hostname, path: url.pathname });
     }
-    if (!hit) return forward();
+    if (!hit) return isRobotsTxt(visit) ? addCrawlRules(await forward(), visit.site) : forward();
 
     writeLog(visit, hit);
     return hit.block ? deny(visit, hit.rule) : forward();

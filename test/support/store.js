@@ -16,8 +16,8 @@ export const SITES = {
   'example.com': { mode: 'block', uploadTypes: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'pdf'] },
 };
 
-/** What WordPress received */
-export const wordpress = { requests: [], staffChecks: [] };
+/** What WordPress received, and its answers that differ from "store page" as { path: () => Response } */
+export const wordpress = { requests: [], staffChecks: [], answers: {} };
 
 /** What the Worker wrote to the log */
 export const log = { warnings: [], errors: [] };
@@ -25,6 +25,7 @@ export const log = { warnings: [], errors: [] };
 beforeEach(() => {
   wordpress.requests = [];
   wordpress.staffChecks = [];
+  wordpress.answers = {};
   log.warnings = [];
   log.errors = [];
   vi.spyOn(console, 'warn').mockImplementation((entry) => log.warnings.push(entry));
@@ -56,7 +57,7 @@ async function answerLikeWordPress(input, init) {
     path: pathname + search,
     body: new Uint8Array(await request.arrayBuffer()),
   });
-  return new Response('store page');
+  return wordpress.answers[pathname]?.() ?? new Response('store page');
 }
 
 let visitors = 0;

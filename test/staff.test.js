@@ -63,9 +63,10 @@ describe('staff', () => {
     expect(wordpress.staffChecks).toEqual([]);
   });
 
-  it('may use the REST API with a method override', async () => {
+  it('may use the REST API the way the editor does', async () => {
     const headers = { ...staff('6'), 'x-http-method-override': 'PUT' };
     await expectPass('/wp-json/wp/v2/pages/1', { json: { title: 'a' }, headers });
+    await expectPass('/wp-json/batch/v1', { json: { requests: [{ path: '/wp/v2/widgets/1' }] }, headers });
   });
 
   it.each([
