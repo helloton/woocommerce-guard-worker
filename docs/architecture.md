@@ -44,6 +44,9 @@ that uses their login.
 **Tell the visitor little, the owner everything.** The reply says what to do and shows a reference. The name of the rule
 is only in the log. The log names the field but never its content, so it holds no personal data.
 
+**Answer where the visitor looks.** The checkout shows the reply above its form. The cart saves a new quantity in the
+background and hides every error, so the Worker sends the page of the cart again, unchanged, with the reply on top.
+
 **Keep crawlers out of the filters.** Crawlers open every combination of filters and sort orders, and each one is a slow
 page with products that they already know. The Worker adds lines to `robots.txt` that ask them not to.
 

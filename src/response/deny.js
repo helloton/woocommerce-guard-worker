@@ -4,26 +4,35 @@
  */
 import { MESSAGES } from '../config/messages.js';
 
-export function deny(visit, rule) {
-  const { url } = visit;
+export async function deny(visit, rule) {
+  const { request, url } = visit;
   const message = messageFor(rule, visit);
   const reference = 'Ref: ' + /^\w*/.exec(visit.ray)[0];
   const status = rule.status || (rule.limitPerMinute ? 429 : 403);
   const headers = { 'cache-control': 'no-store' };
   if (status === 429) headers['retry-after'] = '60';
+  const notice = `<ul class="woocommerce-error" role="alert"><li>${message}<br>${reference}</li></ul>`;
 
   // The checkout page expects status 200 and shows this text above the form
   if (url.searchParams.get('wc-ajax') === 'checkout') {
-    const messages = `<ul class="woocommerce-error" role="alert"><li>${message}<br>${reference}</li></ul>`;
-    return Response.json({ result: 'failure', messages, refresh: false, reload: false }, { headers });
+    return Response.json({ result: 'failure', messages: notice, refresh: false, reload: false }, { headers });
   }
   if (url.searchParams.has('wc-ajax') || /admin-ajax\.php|\/wp-json\//.test(url.pathname)) {
     return Response.json({ success: false, data: `${message} (${reference})` }, { status, headers });
   }
-  return new Response(renderPage(message, reference, url.hostname), {
-    status,
-    headers: { ...headers, 'content-type': 'text/html; charset=utf-8' },
-  });
+  // The cart saves a new quantity in the background and hides every error, so it gets its page again with this text on top.
+  // The part after "?" is left out, because it can hold the same quantity.
+  if (rule.name === 'order-quantity' && request.headers.get('x-requested-with') === 'XMLHttpRequest') {
+    const page = await fetch(url.origin + url.pathname, {
+      headers: { cookie: visit.cookie, 'user-agent': visit.agent },
+    });
+    return html(`<div>${notice}</div>` + (await page.text()), 200, headers);
+  }
+  return html(renderPage(message, reference, url.hostname), status, headers);
+}
+
+function html(text, status, headers) {
+  return new Response(text, { status, headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
 }
 
 function messageFor(rule, visit) {

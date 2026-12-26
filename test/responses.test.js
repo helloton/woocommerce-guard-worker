@@ -1,7 +1,7 @@
 /** What a visitor sees after a request was stopped */
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { AJAX, CUSTOMER, STORE, send } from './support/store.js';
+import { AJAX, CUSTOMER, STORE, send, wordpress } from './support/store.js';
 
 const SECURITY =
   'This request was stopped by our security check. Please review your details and try again, or contact us.';
@@ -32,6 +32,38 @@ describe('format', () => {
     expect(status).toBe(403);
     expect(headers.get('content-type')).toContain('application/json');
     expect(JSON.parse(text)).toEqual({ success: false, data: `${SECURITY} (Ref: abc123)` });
+  });
+
+  it.each([
+    ['', { 'cart[a1][qty]': '1000', update_cart: 'Update Cart' }],
+    ['?add-to-cart=12&quantity=1000', undefined],
+  ])(
+    'the cart page gets itself back with the message on top, because it hides every error: /cart/%s',
+    async (query, form) => {
+      const background = { ...CUSTOMER, 'x-requested-with': 'XMLHttpRequest' };
+      wordpress.answers['/cart/'] = () => new Response('<form class="woocommerce-cart-form"></form>');
+
+      const { rule, status, text, headers } = await send('/cart/' + query, { form, headers: background });
+      expect(rule).toBe('order-quantity');
+      expect(status).toBe(200);
+      expect(headers.get('cache-control')).toBe('no-store');
+      expect(headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(text).toBe(
+        '<div><ul class="woocommerce-error" role="alert"><li>The quantity is not valid. Please correct it and try again.<br>Ref: abc123</li></ul></div>' +
+          '<form class="woocommerce-cart-form"></form>',
+      );
+      expect(wordpress.requests.map(({ method, path }) => method + ' ' + path)).toEqual(['GET /cart/']);
+      const { cookie } = CUSTOMER;
+      expect(fetch).toHaveBeenCalledWith(STORE + '/cart/', { headers: { cookie, 'user-agent': 'Mozilla/5.0' } });
+    },
+  );
+
+  it('other background requests get the error, so that no form looks sent', async () => {
+    const { status } = await send('/contact/', {
+      form: { message: '<script>' },
+      headers: { ...CUSTOMER, 'x-requested-with': 'XMLHttpRequest' },
+    });
+    expect(status).toBe(403);
   });
 
   it('a browser gets a page', async () => {
