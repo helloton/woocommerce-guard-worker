@@ -1,0 +1,88 @@
+# Rules
+
+The built-in rules are in [`src/config/rules.js`](../src/config/rules.js). They run from top to bottom, and the first
+one that matches decides. A rule that only records does not hide a later rule that stops.
+
+## Built-in rules
+
+| Rule                    | Stops                                                              | Staff |
+| ----------------------- | ------------------------------------------------------------------ | ----- |
+| `too-large`             | Forms and files above the limits                                   | yes   |
+| `too-many-fields`       | Forms with more fields than `maxFields`                            | no    |
+| `form-format`           | Forms built in a way that browsers never use, which can hide data  | no    |
+| `plugin-exploit`        | Known holes in popular plugins                                     | no    |
+| `rest-route`            | REST API calls hidden in a form or an encoded address              | no    |
+| `method-override`       | REST API calls that hide their real method                         | no    |
+| `staff-role`            | Forms that ask for a staff role                                    | no    |
+| `payment-result-misuse` | Logins and carts sent through the address for payment results      | no    |
+| `script-injection`      | JavaScript and HTML that runs code                                 | no    |
+| `sql-injection`         | SQL commands                                                       | no    |
+| `path-traversal`        | Paths to files outside the site                                    | no    |
+| `php-code`              | PHP code and dangerous PHP functions                               | no    |
+| `object-injection`      | Serialized PHP objects                                             | no    |
+| `upload-type`           | Files that can run, or that are not in `uploadTypes`               | no    |
+| `order-quantity`        | Quantities that are negative, malformed or above `maxQuantity`     | yes   |
+| `order-origin`          | Orders that do not come from a page of the store                   | yes   |
+| `order-session`         | Orders without a shopping session                                  | yes   |
+| `order-nonce`           | Orders without the security code of the checkout page              | yes   |
+| `order-field`           | Links, HTML or line breaks in names, addresses and phone numbers   | yes   |
+| `order-rate`            | More than 8 orders per minute from one visitor                     | yes   |
+| `form-rate`             | More than 20 forms, uploads or coupons per minute from one visitor | no    |
+
+"Staff" says whether the rule also applies to store staff. In payment results from a gateway, the five rules for attack
+text only record, so that a real payment is never lost.
+
+## Write a rule
+
+```js
+{ name: 'my-rule', match: { path: '/shop/*', country: ['XX', 'YY'], field: { coupon: 'VIP*' } } }
+```
+
+All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rules for every store belong in
+`src/config/rules.js`, together with a test. Rules for one store belong in `extraRules` of the
+[`SITES` variable](configuration.md).
+
+### Conditions
+
+| Condition                              | Checks                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `host`, `path`, `method`               | The address, without the part after `?`                                 |
+| `country`, `asn`, `ip`                 | Where the visitor comes from                                            |
+| `agent`, `referer`, `origin`, `cookie` | These headers                                                           |
+| `type`, `size`                         | Kind of the body, for example `application/json`, and its size in bytes |
+| `query`, `body`, `field`               | Fields as `{ name: value }`. `field` means query or body                |
+| `header`, `cf`                         | `{ name: value }`. `cf` is what Cloudflare knows about the connection   |
+| `file`                                 | Name of an uploaded file                                                |
+| `order`                                | `true` for any order, or the kind: `classic`, `block`, `direct`         |
+| `paymentResult`                        | `true` for a payment result from a gateway                              |
+| `sameSite`                             | `true` when the request comes from a page of the same store             |
+| `problem`                              | `too-large`, `too-many-fields` or `form-format`                         |
+| `not`                                  | Conditions that must not be true                                        |
+| `except`                               | Field names that the rule never looks at                                |
+| `test`                                 | A function `(visit) => true` for any other check, only in code          |
+
+Field names are compared the way PHP sees them. Values are compared as sent and also with hidden encoding removed.
+When a name must be a pattern, write pairs: `body: [[/^ref_\d+$/, '*']]`.
+
+### Values
+
+| Value                     | Matches                                                   |
+| ------------------------- | --------------------------------------------------------- |
+| `'text'`                  | The same text in any letter case. `*` stands for any text |
+| `['a', 'b']`              | Any of these                                              |
+| `{ above: 5, below: 10 }` | A number in this range. One side is enough                |
+| `{ regex: '^VIP\\d+$' }`  | A regular expression, for the `SITES` variable            |
+| `/^VIP\d+$/i`             | A regular expression, only in code                        |
+| `true`, `false`           | Present or missing                                        |
+| `(value, visit) => true`  | Your own check, only in code                              |
+
+### Options
+
+| Option           | Effect                                                          |
+| ---------------- | --------------------------------------------------------------- |
+| `mode`           | `'log'` records only, `'off'` switches the rule off             |
+| `limitPerMinute` | Reacts only after this many matches per minute from one visitor |
+| `appliesToStaff` | `true` also applies the rule to store staff                     |
+| `logOnlyWhen`    | Conditions under which the rule only records                    |
+| `message`        | Text for the visitor                                            |
+| `status`         | HTTP status of the reply. The checkout page always gets 200     |
