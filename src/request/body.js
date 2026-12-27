@@ -2,8 +2,8 @@
 import { isStaff } from '../checks/staff.js';
 import { API_CLIENT } from '../config/traffic.js';
 import { createMatcher } from '../engine/matcher.js';
+import { parseForm } from './form.js';
 import { parseMultipart } from './multipart.js';
-import { parseText } from './text.js';
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -14,27 +14,29 @@ const isApiClient = createMatcher(API_CLIENT);
 
 /** Fills visit.body and visit.files, or sets visit.problem to 'too-large', 'too-many-fields' or 'form-format' */
 export async function readBody(visit) {
-  const { request, site, size, type } = visit;
-  if (/^(GET|HEAD)$/.test(visit.method) || !request.body || size === 0 || isApiClient(visit)) return;
+  const { request, site } = visit;
+  if (!request.body || /^(GET|HEAD)$/.test(visit.method)) return;
+  const { size, type } = visit;
+  if (size === 0 || isApiClient(visit)) return;
   // Staff save large pages and files, which need no check
   if (size > LARGE && (await isStaff(visit))) return;
 
   const isMultipart = type === 'multipart/form-data';
   const max = isMultipart ? site.maxUploadMB * MB : site.maxFormKB * KB;
-  const data = await readData(visit, max);
+  const data = await readData(visit, size, max);
   if (!data) {
     visit.problem = 'too-large';
     return;
   }
   Object.assign(
     visit,
-    isMultipart ? parseMultipart(data, request.headers.get('content-type'), site) : parseText(data, type, site),
+    isMultipart ? parseMultipart(data, request.headers.get('content-type'), site) : parseForm(data, type, site),
   );
 }
 
 /** Returns the bytes, or null when there are more than max */
-async function readData(visit, max) {
-  const { request, size } = visit;
+async function readData(visit, size, max) {
+  const { request } = visit;
   if (size === Infinity) return readUnknownSize(request.clone().body, max);
   if (size > max) return null;
   visit.data = await readKnownSize(request.body, size);

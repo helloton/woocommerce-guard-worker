@@ -24,6 +24,12 @@ export const DEFAULTS = {
   /** Accepted file extensions, or null for everything that cannot run on the server */
   uploadTypes: null,
 
+  /** Background requests that visitors of this store use in addition to the ones in visitors.js, by their action */
+  visitorActions: [],
+
+  /** Parts of the REST API that visitors of this store use in addition, for example ['wc/store/*'] */
+  visitorApis: [],
+
   /** Changes to rules by name, for example { 'order-rate': { limitPerMinute: 20 }, 'upload-type': { mode: 'log' } } */
   rules: {},
 

@@ -1,6 +1,7 @@
 /** Finds the settings of a store in the SITES variable and prepares its rules */
 import { DEFAULTS } from '../config/defaults.js';
 import { RULES } from '../config/rules.js';
+import { VISITOR_ACTIONS, VISITOR_APIS } from '../config/visitors.js';
 import { createMatcher, createTester } from './matcher.js';
 
 /** Prepared when the Worker starts, because that time does not count as CPU time of a request */
@@ -34,7 +35,14 @@ function prepareSite(host, variable) {
   const rules = known
     .map((rule) => (rule.name in site.rules ? prepareRule({ ...rule, ...site.rules[rule.name] }) : rule))
     .filter((rule) => rule.mode !== 'off');
-  return { ...site, host, rules, isAllowed: createMatcher(site.allow) };
+  return {
+    ...site,
+    host,
+    rules,
+    isAllowed: createMatcher(site.allow),
+    isVisitorAction: createTester([VISITOR_ACTIONS, site.visitorActions].flat()),
+    isVisitorApi: createTester([VISITOR_APIS, site.visitorApis].flat()),
+  };
 }
 
 /** A misspelled name would leave a store with less protection than its owner believes, so the log says so */

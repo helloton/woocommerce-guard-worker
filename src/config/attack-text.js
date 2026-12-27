@@ -1,6 +1,7 @@
 /**
  * Text that customers never write. Each group is a rule of its own, see rules.js.
  * The search also runs on the text without comments, so a pattern needs no place for them.
+ * Many values are searched at once, one per line. So a pattern may not use ^ or $ for the start or end of a value.
  */
 export const ATTACK_TEXT = {
   'script-injection': [
@@ -41,6 +42,14 @@ export const ATTACK_TEXT = {
     /\b(system|exec|popen)\(\s*(['"]|\$[a-z_{]|(chr|hex2bin|implode|strrev|urldecode|current|end|next|pos|reset|array_\w+|get\w+)\s*\()/i, // system('id')
     /\b(system|exec|popen)\s+\(\s*(\$[a-z_{]|(?<quote>['"])[^'"]{0,200}\k<quote>\s*\)\s*;)/i, // system ('id');
     /\b(curl|wget)\s+(-[\w-]+\s+){0,5}['"]?(https?|ftp):\/\/|\/dev\/tcp\/|\bbash\s+-[ci]\b/i, // commands of the server
+  ],
+  'shortcode-injection': [
+    // Many plugins have run [name id="1"] or [acf field=x] for anyone who sends it, Avada too: CVE-2024-13345, CVE-2024-13346
+    /\[[a-z][\w-]{1,60}\s[^[\]]{0,300}=\s{0,9}["']/i,
+    /\[(?=\w*_|(acf|products?|wpcode|gallery|embed)\s)\w+\s+[\w-]+\s*=/i,
+    // In Avada {action_hook,...} runs a function and {user_meta,...} shows private data: CVE-2026-97670, CVE-2026-97471
+    /\{\s*(action(_hook)?|shortcode|user(_meta)?|post_custom_field|acf_\w+|woo_order_\w+)\s*,/i,
+    /render_logics/i, // Avada
   ],
   'object-injection': [
     /\b[OC]:\+?\d+:\\*"[\w\\]+":\d+:/, // serialized PHP object

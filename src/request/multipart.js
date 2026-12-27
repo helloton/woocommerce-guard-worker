@@ -4,7 +4,7 @@
  * Accepts only the standard layout that browsers send, because PHP may read any other layout differently.
  * Then an attack could be visible to WordPress but not to this Worker.
  */
-import { checkName, createField } from './field.js';
+import { Field, FieldList } from './field.js';
 
 const CR = 13;
 const LF = 10;
@@ -13,9 +13,9 @@ const MAX_HEADER = 4096;
 
 const ODD = { problem: 'form-format' };
 
-/** @returns {{ body: object[], files: object[] } | { problem: string }} */
+/** @returns {{ body: FieldList, files: Field[] } | { problem: string }} */
 export function parseMultipart(data, type, { maxFields, maxFormKB }) {
-  const body = [];
+  const body = new FieldList();
   const files = [];
   if (!/boundary/i.test(type)) return { body, files }; // PHP cannot read it either
 
@@ -33,7 +33,7 @@ export function parseMultipart(data, type, { maxFields, maxFormKB }) {
   if (!mark.every((byte, i) => data[at + i] === byte)) return ODD;
 
   let textSize = 0;
-  while (body.length + files.length <= maxFields) {
+  while (body.all.length + files.length <= maxFields) {
     let lineEnd = at + mark.length;
     if (data[lineEnd] === DASH && data[lineEnd + 1] === DASH) {
       // Closing mark: nothing may follow it
@@ -50,15 +50,15 @@ export function parseMultipart(data, type, { maxFields, maxFormKB }) {
     at = findMark(data, start);
     // A mark must start a new line. In the middle of a line it hides data.
     if (at <= start || data[at - 1] !== LF) return ODD;
-    body.push(...checkName(part.name));
     if (part.filename !== undefined) {
-      files.push(createField(part.name, part.filename));
+      body.checkName(part.name);
+      files.push(new Field(part.name, part.filename));
       continue;
     }
     const end = data[at - 2] === CR ? at - 2 : at - 1;
     textSize += end - start;
     if (textSize > maxFormKB * 1024) return { problem: 'too-large' };
-    body.push(createField(part.name, utf8.decode(data.subarray(start, end))));
+    body.add(part.name, utf8.decode(data.subarray(start, end)));
   }
   return { problem: 'too-many-fields' };
 }

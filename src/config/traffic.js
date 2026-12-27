@@ -17,6 +17,12 @@ export const ORDERS = {
 /** Payment results that gateways send back. HTML in them is only recorded, so a real payment is never lost. */
 export const PAYMENT_RESULT = [{ query: { 'wc-api': '*' }, not: { path: '/wp-*' } }, { path: '/wc-api/*' }];
 
+/** Results for the plugin of 2C2P. It drops unusual characters from its name, so 2c.2p is the same. */
+export const RESULT_2C2P = [
+  { field: { 'wc-api': '*2*c*2*p*', order_id: '*', merchant_id: '*' } },
+  { path: '*/wc-api/*2*c*2*p*', field: { order_id: '*', merchant_id: '*' } },
+];
+
 /** Parts of the REST API where WordPress and WooCommerce always ask for a login or a key before they change anything */
 const REST_API = /^(\/[\w-]+)?\/wp-json\/(wc\/v\d|wc-(admin|analytics)\/|wp\/v2\/)/i;
 
