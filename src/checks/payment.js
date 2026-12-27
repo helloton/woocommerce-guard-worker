@@ -29,7 +29,7 @@ export async function isResultOfOrder({ url, query, body }) {
 
 async function readError(page) {
   const response = await fetch(page, {
-    headers: { 'user-agent': 'WooCommerce Guard' },
+    headers: { 'user-agent': 'WP Edge Guard' },
     redirect: 'manual',
     signal: AbortSignal.timeout(PATIENCE),
   });

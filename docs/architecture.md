@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   Visitor --> WAF[Cloudflare WAF]
-  WAF --> Guard{WooCommerce Guard}
+  WAF --> Guard{WP Edge Guard}
   Guard -->|checked| Store[(WooCommerce)]
   Guard -->|stopped| Reply[Reply with a reference]
   Guard -.->|who is this?| Store

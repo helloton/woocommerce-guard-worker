@@ -73,11 +73,11 @@ async function answerLikeWordPress(input, init) {
       ? new Response('profile page')
       : new Response(null, { status: 302, headers: { location: '/my-account/' } });
   }
-  if (search === '?woocommerce-guard=staff') {
+  if (search === '?wp-edge-guard=staff') {
     wordpress.staffChecks.push('admin bar');
     return new Response(isMember ? '<div id="wpadminbar"></div>' : '<main></main>');
   }
-  if (pathname.includes('/order-pay/') && request.headers.get('user-agent') === 'WooCommerce Guard') {
+  if (pathname.includes('/order-pay/') && request.headers.get('user-agent') === 'WP Edge Guard') {
     wordpress.orderChecks.push(pathname + search);
     return wordpress.answers[pathname]?.() ?? showOrder(/\d+/.exec(pathname)[0], searchParams.get('key'));
   }

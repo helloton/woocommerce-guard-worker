@@ -76,12 +76,12 @@ async function isKnownToWordPress(origin, cookie, headers) {
     return profile.status === 200;
   }
   // Browsers send the admin cookie only to /wp-admin/. On store pages, for example with Avada Live, staff see the admin bar.
-  const page = await fetch(origin + '/?woocommerce-guard=staff', { headers, redirect: 'manual' });
+  const page = await fetch(origin + '/?wp-edge-guard=staff', { headers, redirect: 'manual' });
   return (await page.text()).includes('id="wpadminbar"');
 }
 
 function openCache() {
-  return caches.open('woocommerce-guard');
+  return caches.open('wp-edge-guard');
 }
 
 async function remember(key) {

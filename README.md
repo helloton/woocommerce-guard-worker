@@ -1,9 +1,9 @@
-# WooCommerce Guard Worker
+# WP Edge Guard
 
-[![CI](https://github.com/helloton/woocommerce-guard-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/helloton/woocommerce-guard-worker/actions/workflows/ci.yml)
+[![CI](https://github.com/helloton/wp-edge-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/helloton/wp-edge-guard/actions/workflows/ci.yml)
 
-A Cloudflare Worker that stops dangerous requests and abnormal orders before they reach WooCommerce. One Worker protects
-every store in a Cloudflare account, and it is built to fit the Workers Free plan.
+A Cloudflare Worker that stops dangerous requests before they reach WordPress, and abnormal orders before they reach
+WooCommerce. One Worker protects every site in a Cloudflare account, and it is built to fit the Workers Free plan.
 
 ## What it does
 

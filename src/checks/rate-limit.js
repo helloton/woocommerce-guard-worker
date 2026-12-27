@@ -4,7 +4,7 @@ const MINUTE = 60_000;
 export async function isOverLimit({ ip, url }, { name, limitPerMinute }) {
   if (!ip) return false;
   const key = [url.origin, name, encodeURIComponent(network(ip)), Math.floor(Date.now() / MINUTE)].join('/');
-  const cache = await caches.open('woocommerce-guard');
+  const cache = await caches.open('wp-edge-guard');
   const saved = await cache.match(key);
   const count = (saved ? Number(await saved.text()) : 0) + 1;
   if (count > limitPerMinute) return true;

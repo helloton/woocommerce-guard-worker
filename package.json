@@ -1,8 +1,8 @@
 {
-  "name": "woocommerce-guard-worker",
+  "name": "wp-edge-guard",
   "version": "1.0.0",
   "private": true,
-  "description": "Cloudflare Worker that stops dangerous requests and abnormal orders before they reach WooCommerce",
+  "description": "Cloudflare Worker that stops dangerous requests before they reach WordPress, and abnormal orders before they reach WooCommerce",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {

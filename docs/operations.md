@@ -5,13 +5,13 @@
 Cloudflare builds the `main` branch after every push. When a test fails or coverage is below 100%, the current version
 stays online.
 
-| Setting in **Settings > Builds** | Value                               |
-| -------------------------------- | ----------------------------------- |
-| Git repository                   | `helloton/woocommerce-guard-worker` |
-| Production branch                | `main`                              |
-| Build command                    | `npm test`                          |
-| Deploy command                   | `npx wrangler deploy`               |
-| Preview builds                   | Off                                 |
+| Setting in **Settings > Builds** | Value                    |
+| -------------------------------- | ------------------------ |
+| Git repository                   | `helloton/wp-edge-guard` |
+| Production branch                | `main`                   |
+| Build command                    | `npm test`               |
+| Deploy command                   | `npx wrangler deploy`    |
+| Preview builds                   | Off                      |
 
 GitHub Actions runs the same tests and the code style check, also for pull requests.
 

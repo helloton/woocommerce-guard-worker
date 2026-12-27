@@ -1,8 +1,8 @@
 /**
- * WooCommerce Guard
+ * WP Edge Guard
  *
- * Stops dangerous requests and abnormal orders before they reach WooCommerce.
- * One Worker protects every store in the account. Settings per store live in the SITES variable.
+ * Stops dangerous requests before they reach WordPress, and abnormal orders before they reach WooCommerce.
+ * One Worker protects every site in the account. Settings per site live in the SITES variable.
  *
  * @see docs/configuration.md
  */
