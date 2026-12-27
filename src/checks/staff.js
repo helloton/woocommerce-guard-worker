@@ -6,9 +6,20 @@ import { isOverLimit } from './rate-limit.js';
 const REMEMBER = 3600; // seconds
 const QUESTIONS = { name: 'staff-question', limitPerMinute: 30 }; // each one is a page view for WordPress
 
-/** Pages that open only for staff. WordPress asks everyone else for a login, and WooCommerce sends customers away. */
-const STAFF_PAGE =
-  /^\/wp-admin\/((index|admin|edit|post|post-new|profile|upload|users|plugins|themes|nav-menus|widgets)\.php)?$/;
+/**
+ * What only staff can see. WooCommerce sends customers away from all of wp-admin and hides the black bar from them.
+ * Without it, every member has a start page, a profile and a black bar, so only the parts for writing and settings count.
+ */
+const IN_SHOP = {
+  page: '/wp-admin/profile.php',
+  bar: /id="wpadminbar"/,
+  pages: /^\/wp-admin\/((index|admin|edit|post|post-new|profile|upload|users|plugins|themes|nav-menus|widgets)\.php)?$/,
+};
+const WITHOUT_SHOP = {
+  page: '/wp-admin/edit.php',
+  bar: /id=["']wp-admin-bar-new-content["']/,
+  pages: /^\/wp-admin\/(edit|post|post-new|upload|users|plugins|themes|nav-menus|widgets)\.php$/,
+};
 
 /** A request of staff. A link from outside does not count, because it can carry an attack that uses their login. */
 export async function isStaff(visit) {
@@ -34,8 +45,8 @@ export function findLoginPage({ url, cookie }) {
  * An open page of wp-admin is an answer too. Such a page often starts many background requests at once, and without this
  * each of them would have to ask WordPress.
  */
-export async function learnStaff({ url, cookie }, { status }) {
-  if (status !== 200 || !STAFF_PAGE.test(url.pathname)) return;
+export async function learnStaff({ url, cookie, site }, { status }) {
+  if (status !== 200 || !signsOf(site).pages.test(url.pathname)) return;
   const login = findLogin(cookie);
   if (login) await remember(await createKey(url, login));
 }
@@ -53,7 +64,7 @@ async function checkLogin(visit) {
   const headers = { cookie, 'user-agent': agent };
   if (Object.values(headers).some((value) => listTexts(value).some(isAttack))) return false;
   if (await isOverLimit(visit, QUESTIONS)) return false;
-  if (!(await isKnownToWordPress(url.origin, cookie, headers))) return false;
+  if (!(await isKnownToWordPress(url.origin, signsOf(site), headers))) return false;
   await remember(key);
   return true;
 }
@@ -67,17 +78,20 @@ function isFromStore(request) {
   return ['same-origin', null].includes(request.headers.get('sec-fetch-site'));
 }
 
-async function isKnownToWordPress(origin, cookie, headers) {
-  // Only staff can open their profile in wp-admin. Customers are redirected.
-  const hasAdminCookie = /wordpress_(sec_)?[0-9a-f]{32}=/.test(cookie);
+function signsOf({ shop }) {
+  return shop ? IN_SHOP : WITHOUT_SHOP;
+}
+
+async function isKnownToWordPress(origin, signs, headers) {
+  const hasAdminCookie = /wordpress_(sec_)?[0-9a-f]{32}=/.test(headers.cookie);
   if (hasAdminCookie) {
-    const profile = await fetch(origin + '/wp-admin/profile.php', { headers, redirect: 'manual' });
-    await profile.body?.cancel();
-    return profile.status === 200;
+    const { status, body } = await fetch(origin + signs.page, { headers, redirect: 'manual' });
+    await body?.cancel();
+    return status === 200;
   }
-  // Browsers send the admin cookie only to /wp-admin/. On store pages, for example with Avada Live, staff see the admin bar.
+  // Browsers send the admin cookie only to /wp-admin/. On store pages, for example with Avada Live, staff see the black bar.
   const page = await fetch(origin + '/?wp-edge-guard=staff', { headers, redirect: 'manual' });
-  return (await page.text()).includes('id="wpadminbar"');
+  return signs.bar.test(await page.text());
 }
 
 function openCache() {

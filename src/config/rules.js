@@ -8,11 +8,12 @@
 import { ATTACKS, HARMLESS_HEADERS, isAttack } from '../checks/attack.js';
 import { isResultOfOrder } from '../checks/payment.js';
 import { findLoginPage, hasStaffLogin } from '../checks/staff.js';
-import { isUnusedAction, isUnusedApi } from '../checks/unused.js';
+import { isUnusedAction, isUnusedApi, isUnusedForm } from '../checks/unused.js';
 import { RESULT_2C2P } from './traffic.js';
 import { FORM_ACTIONS } from './visitors.js';
 
 const BACKGROUND = ['*/admin-ajax.php*', '*/admin-post.php*'];
+const REST_API = ['*/wp-json', '*/wp-json/*'];
 /** Files of wp-admin that ask for a login. The others are for background requests, the login page and updates. */
 const STAFF_FILES =
   /^\/+wp-admin\/+(?!(admin-(ajax|post)|load-(styles|scripts)|install|setup-config|upgrade)\.php)[^.]*(\.php|$)/i;
@@ -63,7 +64,7 @@ export const RULES = [
     match: { query: { author: /^[\d\s,-]+$/ }, not: { path: '/wp-admin/*.php' } },
   },
   { name: 'unused-action', match: { path: BACKGROUND, test: isUnusedAction } },
-  { name: 'unused-api', match: { path: ['*/wp-json', '*/wp-json/*'], test: isUnusedApi } },
+  { name: 'unused-api', match: { path: REST_API, test: isUnusedApi } },
   {
     name: 'admin-page', // some plugins look only at the name of their page in wp-admin, not at who asks for it
     match: [
@@ -78,6 +79,16 @@ export const RULES = [
     match: { path: STAFF_FILES, any: [{ query: { '*': '*' } }, { not: { method: ['GET', 'HEAD'] } }] },
     unless: hasStaffLogin,
     redirect: findLoginPage,
+  },
+  {
+    name: 'unused-form', // also comments and trackbacks, which WordPress takes on every site
+    match: {
+      test: isUnusedForm,
+      not: [{ method: ['GET', 'HEAD', 'OPTIONS'] }, { path: [...BACKGROUND, ...REST_API, '/wp-login.php'] }],
+    },
+    // The visitor sees the page again, not an error, because a page can also arrive as a form after a challenge of Cloudflare
+    redirect: ({ url }) => url.href,
+    status: 303,
   },
   {
     name: 'staff-role',

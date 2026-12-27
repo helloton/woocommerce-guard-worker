@@ -12,6 +12,15 @@ export function isUnusedAction({ site, query, body, type }) {
   return actions.length === 0 || !actions.every(({ name, value }) => name === 'action' && site.isVisitorAction(value));
 }
 
+/** The site has named the forms on its pages, and this is none of them */
+export function isUnusedForm(visit) {
+  const { site, body } = visit;
+  if (site.visitorForms === null || body.all.some(({ base }) => site.isVisitorForm(base))) return false;
+  // The log names the form by its first field. An unusual name could hold what a visitor wrote.
+  visit.found = body.all.find(({ base }) => /^[\w-]{1,80}$/.test(base))?.base;
+  return true;
+}
+
 /** The part of the REST API is only for staff */
 export function isUnusedApi({ site, path }) {
   const at = path.toLowerCase().indexOf(API);
