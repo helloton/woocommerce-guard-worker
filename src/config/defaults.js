@@ -3,6 +3,9 @@ export const DEFAULTS = {
   /** 'block', 'log' (record only) or 'off' */
   mode: 'log',
 
+  /** Whether the site runs WooCommerce, which keeps customers out of wp-admin */
+  shop: true,
+
   /** Countries where store staff use wp-admin */
   staffCountries: ['TH'],
 
@@ -29,6 +32,9 @@ export const DEFAULTS = {
 
   /** Parts of the REST API that visitors of this store use in addition, for example ['wc/store/*'] */
   visitorApis: [],
+
+  /** The forms on the pages of the site, by a field that only this form has, for example ['_wpcf7']. null allows every form. */
+  visitorForms: null,
 
   /** Changes to rules by name, for example { 'order-rate': { limitPerMinute: 20 }, 'upload-type': { mode: 'log' } } */
   rules: {},

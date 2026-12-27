@@ -42,6 +42,7 @@ function prepareSite(host, variable) {
     isAllowed: createMatcher(site.allow),
     isVisitorAction: createTester([VISITOR_ACTIONS, site.visitorActions].flat()),
     isVisitorApi: createTester([VISITOR_APIS, site.visitorApis].flat()),
+    isVisitorForm: createTester([site.visitorForms ?? '*'].flat()),
   };
 }
 

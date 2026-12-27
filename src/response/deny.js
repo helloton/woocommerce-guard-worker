@@ -11,7 +11,7 @@ export async function deny(visit, rule) {
   const status = rule.status || (rule.limitPerMinute ? 429 : 403);
   const headers = { 'cache-control': 'no-store' };
   if (rule.redirect) {
-    return new Response(null, { status: 302, headers: { ...headers, location: rule.redirect(visit) } });
+    return new Response(null, { status: rule.status || 302, headers: { ...headers, location: rule.redirect(visit) } });
   }
   if (status === 429) headers['retry-after'] = '60';
   const notice = `<ul class="woocommerce-error" role="alert"><li>${message}<br>${reference}</li></ul>`;
