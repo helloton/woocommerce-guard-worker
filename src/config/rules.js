@@ -7,11 +7,15 @@
  */
 import { ATTACKS, HARMLESS_HEADERS, isAttack } from '../checks/attack.js';
 import { isResultOfOrder } from '../checks/payment.js';
+import { findLoginPage, hasStaffLogin } from '../checks/staff.js';
 import { isUnusedAction, isUnusedApi } from '../checks/unused.js';
 import { RESULT_2C2P } from './traffic.js';
 import { FORM_ACTIONS } from './visitors.js';
 
 const BACKGROUND = ['*/admin-ajax.php*', '*/admin-post.php*'];
+/** Files of wp-admin that ask for a login. The others are for background requests, the login page and updates. */
+const STAFF_FILES =
+  /^\/+wp-admin\/+(?!(admin-(ajax|post)|load-(styles|scripts)|install|setup-config|upgrade)\.php)[^.]*(\.php|$)/i;
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const USER_NAMES = ['email', 'log', 'login', 'user', 'user_login', 'username'];
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
@@ -67,6 +71,13 @@ export const RULES = [
       { field: { page: /[a-z]/i }, path: BACKGROUND },
       { field: { option_page: '*' } },
     ],
+  },
+  {
+    name: 'login-first', // some plugins obey the address of these files before WordPress asks for a login: CVE-2024-12006
+    appliesToStaff: true, // the last check also knows staff who come from a mail or a bookmark
+    match: { path: STAFF_FILES, any: [{ query: { '*': '*' } }, { not: { method: ['GET', 'HEAD'] } }] },
+    unless: hasStaffLogin,
+    redirect: findLoginPage,
   },
   {
     name: 'staff-role',

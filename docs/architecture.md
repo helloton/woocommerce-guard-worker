@@ -48,7 +48,7 @@ is an answer too, so staff who work there cause no questions. A yes is remembere
 login, never the login itself. WordPress still checks the login of every request.
 
 Staff who follow a link from a mail or another site are treated like everyone else, because the link may carry an attack
-that uses their login.
+that uses their login. Only the login itself still counts, so a bookmark of a page in wp-admin opens as usual.
 
 **Open only what visitors use.** A list of known holes is always too short. The pages of a store use only a few of the
 many doors that WordPress and its plugins open. The Worker keeps a list of these few, and the others are for staff.

@@ -1,7 +1,19 @@
 /** Known holes in plugins that open on every page of a store. The ones behind a background request are in visitors.test.js. */
 import { describe, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
-import { ACTION, AJAX, API, CUSTOMER, FEEDBACK, MEMBER, POST, STORE, expectPass, expectStop } from './support/store.js';
+import {
+  ACTION,
+  AJAX,
+  API,
+  CUSTOMER,
+  FEEDBACK,
+  MEMBER,
+  POST,
+  STAFF,
+  STORE,
+  expectPass,
+  expectStop,
+} from './support/store.js';
 
 const RESULT = '/?wc-api=WC_Gateway_2c2p';
 const LOGIN = 'Basic ' + btoa('a:b');
@@ -50,8 +62,8 @@ describe('mails that the store has sent', () => {
     await expectStop('plugin-exploit', path, { headers: MEMBER });
   });
 
-  it('have a list that staff can open from a bookmark, because WordPress asks for a login there', async () => {
-    await expectPass('/wp-admin/admin.php?page=postman_email_log', { headers: { 'sec-fetch-site': 'none' } });
+  it('have a list that staff can open from a bookmark', async () => {
+    await expectPass('/wp-admin/admin.php?page=postman_email_log', { headers: { ...STAFF, 'sec-fetch-site': 'none' } });
   });
 });
 

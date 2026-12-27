@@ -10,26 +10,40 @@ const QUESTIONS = { name: 'staff-question', limitPerMinute: 30 }; // each one is
 const STAFF_PAGE =
   /^\/wp-admin\/((index|admin|edit|post|post-new|profile|upload|users|plugins|themes|nav-menus|widgets)\.php)?$/;
 
-/** The answer is kept for this visit, and a yes is remembered for an hour */
-export function isStaff(visit) {
-  visit.staff ??= checkStaff(visit);
-  return visit.staff;
+/** A request of staff. A link from outside does not count, because it can carry an attack that uses their login. */
+export async function isStaff(visit) {
+  return isFromStore(visit.request) && hasStaffLogin(visit);
+}
+
+/** The login belongs to staff. The answer is kept for this visit, and a yes is remembered for an hour. */
+export function hasStaffLogin(visit) {
+  visit.staffLogin ??= checkLogin(visit);
+  return visit.staffLogin;
+}
+
+/**
+ * Where a visitor goes who may not open a page of wp-admin. Without a login, WordPress leads to the same place.
+ * With one, WordPress decides on its start page: customers see their account, and staff can log in again.
+ */
+export function findLoginPage({ url, cookie }) {
+  const page = findLogin(cookie) ? '/wp-admin/' : '/wp-login.php?redirect_to=' + encodeURIComponent(url.href);
+  return url.origin + page;
 }
 
 /**
  * An open page of wp-admin is an answer too. Such a page often starts many background requests at once, and without this
  * each of them would have to ask WordPress.
  */
-export async function learnStaff({ method, url, cookie }, { status }) {
-  if (method !== 'GET' || status !== 200 || !STAFF_PAGE.test(url.pathname)) return;
+export async function learnStaff({ url, cookie }, { status }) {
+  if (status !== 200 || !STAFF_PAGE.test(url.pathname)) return;
   const login = findLogin(cookie);
   if (login) await remember(await createKey(url, login));
 }
 
-async function checkStaff(visit) {
-  const { request, url, site, cookie, country, agent } = visit;
+async function checkLogin(visit) {
+  const { url, site, cookie, country, agent } = visit;
   const login = findLogin(cookie);
-  if (!login || !site.staffCountries.includes(country) || !isFromStore(request)) return false;
+  if (!login || !site.staffCountries.includes(country)) return false;
 
   const key = await createKey(url, login);
   const cache = await openCache();
@@ -48,7 +62,7 @@ function findLogin(cookie) {
   return /wordpress_logged_in_[^=;]*=[^;]+/.exec(cookie)?.[0];
 }
 
-/** A link from outside can carry an attack that uses the login of staff. Old browsers do not say where a link is. */
+/** Old browsers do not say where a request comes from */
 function isFromStore(request) {
   return ['same-origin', null].includes(request.headers.get('sec-fetch-site'));
 }

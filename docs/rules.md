@@ -17,6 +17,7 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | `unused-action`         | Background requests that no visitor needs                                         | no    |
 | `unused-api`            | Parts of the REST API that no visitor needs                                       | no    |
 | `admin-page`            | Names of pages of wp-admin, sent to a page of the store                           | no    |
+| `login-first`           | Commands for wp-admin without a login of staff. Leads to the login page           | no    |
 | `staff-role`            | Forms that ask for a staff role                                                   | no    |
 | `payment-result-misuse` | Logins, carts and orders sent through the address of payment results              | no    |
 | `payment-rate`          | More than 30 payment results of 2C2P per minute from one address                  | no    |
@@ -48,6 +49,10 @@ records, because a gateway may send back the name of a product with HTML, and a 
 `unused-action` and `unused-api` stop holes that nobody knows yet, and many known ones that need no rule of their own.
 The list of what visitors use is in [`visitors.js`](../src/config/visitors.js), and a store
 [can add more](configuration.md#open-more-for-visitors).
+
+`login-first` closes wp-admin before WordPress does. WordPress loads every plugin before it asks for a login, and some
+plugins already do what the address says. Visitors go to the login page, the same as in WordPress. So an entry in the
+log can also be a member of staff whose login has ended.
 
 `payment-forgery` is for the plugin of 2C2P up to version 7.0.3, which cancels an order when the signature of a result
 is wrong. A real result comes to the address that the plugin made for this order, with the number and the secret key of
@@ -118,4 +123,5 @@ When a name must be a pattern, write pairs: `body: [[/^ref_\d+$/, '*']]`.
 | `logOnlyWhen`    | Conditions under which the rule only records                    |
 | `unless`         | A last check that may ask WordPress, only in code               |
 | `message`        | Text for the visitor                                            |
+| `redirect`       | Address where the visitor goes instead, only in code            |
 | `status`         | HTTP status of the reply. The checkout page always gets 200     |
