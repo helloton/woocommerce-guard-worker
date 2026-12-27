@@ -64,6 +64,16 @@ Set this up in the zone of a store before the Worker:
    The last part is for the plugin of 2C2P, which cancels an order when anybody sends it a wrong result. A real result
    comes to the address of its order. The Worker asks WooCommerce whether the key in this address is right.
 
+   Look for `.php` in the pages of a store before you close these files. Some old themes make their small pictures with a
+   script such as `timthumb.php`. Such a script needs an exception, which lets it read only the pictures of the store:
+
+   ```text
+   http.request.uri.path eq "/wp-content/themes/example/timthumb.php" and
+   starts_with(http.request.uri.query, "src=https://www.example.com/wp-content/uploads/") and
+   not http.request.uri.query contains "&src" and
+   all(http.request.uri.args.names[*] in {"src" "w" "h" "zc"})
+   ```
+
    Do not stop the header `X-HTTP-Method-Override`. The editors of WordPress and WooCommerce need it, and it gives an
    attacker nothing.
 
