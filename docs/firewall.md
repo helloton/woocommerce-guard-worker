@@ -24,8 +24,21 @@ dashboard lists them with the managed rules of a zone.
 
 Set this up in the zone of a store before the Worker:
 
-1. **Unwanted bots**, by verified bot category. Search engines and wanted assistants are left out by name, except on the
-   pages with the order of a customer: `/order-received/`, `/order-pay/` and `/view-order/`.
+1. **Unwanted bots.** Only the wanted ones are named. Every other bot that Cloudflare knows stays out, also a new one:
+
+   ```text
+   cf.client.bot and http.request.uri.path ne "/robots.txt" and
+   not cf.verified_bot_category in {"Page Preview" "Security" "Webhooks"} and
+   not http.user_agent contains "Google" and not http.user_agent contains "bingbot"
+   ```
+
+   Two more conditions are needed. Collectors of training data, in the category `AI Crawler`, often carry the name of a
+   wanted company. And no bot has to see the order of a customer: `/order-received/`, `/order-pay/` and `/view-order/`.
+
+   A wanted bot that Cloudflare does not know, such as the one that makes the previews of links in TikTok, also needs an
+   exception where visitors from other countries are challenged. Tie it to the network of its company, because everyone
+   can use its name.
+
 2. **What is only for staff**: wp-admin, wp-login.php and webmail from countries without staff, every list of account
    names (`?author=`, `/wp-sitemap-users-*.xml` and `/author-sitemap.xml`), files that show the version of a plugin, and
 
