@@ -9,8 +9,16 @@ Two layers protect a store. Each does what it can do best.
 | Limit on Free plan | 5 rules of 4,000 characters, no limit on requests        | 100,000 requests a day for all stores together |
 | Knows staff        | No, a cookie can be faked                                | Yes, it asks WordPress                         |
 
-So everything that the address or a header alone gives away belongs in the firewall. It costs no quota there, and it goes
-on when the quota is used up. The Worker has no second copy of these checks.
+So everything that the address or a header alone gives away belongs in the firewall. It costs no quota there, and it
+goes on when the quota is used up. The Worker has no rules of its own for these. Only its search for attack text covers
+the whole request, because it is more exact and knows more ways to hide text.
+
+## What Cloudflare stops by itself
+
+The **Cloudflare Managed Free Ruleset** is always on, also on the Free plan. It stops the holes that every website is
+attacked with, for example Log4j, Shellshock, many calls in one through the REST API of WordPress (CVE-2026-63030), and
+old holes in Slider Revolution, Gravity Forms and Easy WP SMTP. Neither the rules below nor the Worker repeat them. The
+dashboard lists them with the managed rules of a zone.
 
 ## What the firewall must stop
 
@@ -18,26 +26,43 @@ Set this up in the zone of a store before the Worker:
 
 1. **Unwanted bots**, by verified bot category. Search engines and wanted assistants are left out by name, except on the
    pages with the order of a customer: `/order-received/`, `/order-pay/` and `/view-order/`.
-2. **wp-admin, wp-login.php and webmail** from countries without staff, and every list of account names: the REST API,
-   `?author=`, `/wp-sitemap-users-*.xml` and `/author-sitemap.xml`.
-3. **Known holes**: PHP files outside of wp-admin, backups and settings files, forms sent to static folders, and requests
-   that no browser sends:
+2. **What is only for staff**: wp-admin, wp-login.php and webmail from countries without staff, every list of account
+   names (`?author=`, `/wp-sitemap-users-*.xml` and `/author-sitemap.xml`), files that show the version of a plugin, and
+
+   ```text
+   (http.request.uri.path contains "/wp-json" and
+    not http.request.uri.path contains "/wp-json/contact-form-7/" and
+    not http.cookie contains "wordpress_logged_in_") or
+   (http.request.uri.path wildcard "*/readme.txt") or
+   (not cf.edge.server_port in {80 443})
+   ```
+
+   The first part closes the REST API for visitors, except for the contact form. A cookie can be faked, so the Worker
+   checks these addresses again and asks WordPress whether the login is real. When a store opens more in the
+   [settings of the Worker](configuration.md#open-more-for-visitors), it needs one more exception here.
+
+   The last part closes the other ports that Cloudflare forwards, such as 8443. The control panel of a web server often
+   listens there.
+
+3. **Known holes**: PHP files outside of wp-admin, backups and settings files, forms and encoded queries for static
+   folders, and requests that no browser sends:
 
    ```text
    http.request.uri.path.extension in {"bak" "env" "sql" "zip"} or
-   (http.request.method eq "POST" and starts_with(http.request.uri.path, "/wp-content/")) or
+   ((starts_with(http.request.uri.path, "/wp-content/") or starts_with(http.request.uri.path, "/wp-includes/")) and
+    (http.request.method eq "POST" or http.request.uri.query contains "%")) or
    (http.request.method in {"GET" "HEAD"} and any(http.request.headers["content-length"][*] ne "0")) or
-   any(lower(http.request.headers.names[*])[*] eq "x-wcpay-platform-checkout-user") or
-   (not http.cookie contains "wordpress_logged_in_" and (
-     http.request.uri.path wildcard "*/wp-json/batch/*" or
-     http.request.uri.path wildcard "*/wp-json/sliderrevolution/*" or
-     (url_decode(http.request.uri, "r") wildcard "*page=postman*" and
-      url_decode(http.request.uri, "r") wildcard "*log_id=*")))
+   (not http.cookie contains "wordpress_logged_in_" and
+    url_decode(http.request.uri, "r") wildcard "*page=postman*" and
+    url_decode(http.request.uri, "r") wildcard "*log_id=*") or
+   (url_decode(http.request.uri, "r") wildcard "*wc-api=*2c2p*" and
+    not http.request.uri wildcard "/checkout*/order-received/*key=wc_order_*")
    ```
 
-   The last group needs a login cookie, because the editors of WordPress and Slider Revolution and the mail log of Post
-   SMTP send such requests. A cookie can be faked, so the Worker checks these addresses again and asks WordPress whether
-   the login is real.
+   Requests for static folders do not reach the Worker, so nothing else checks them.
+
+   The last part is for the plugin of 2C2P, which cancels an order when anybody sends it a wrong result. A real result
+   comes to the address of its order. The Worker asks WooCommerce whether the key in this address is right.
 
    Do not stop the header `X-HTTP-Method-Override`. The editors of WordPress and WooCommerce need it, and it gives an
    attacker nothing.
@@ -46,8 +71,9 @@ Set this up in the zone of a store before the Worker:
 
    ```text
    url_decode(http.request.uri, "r") wildcard "*../*" or
-   url_decode(http.request.uri, "r") wildcard "*<script*" or
-   url_decode(http.request.uri, "r") wildcard "* union *select*"
+   url_decode(http.request.uri, "r") wildcard "* union *select*" or
+   any(url_decode(http.request.uri.args.values[*], "r")[*] wildcard "*<*=*") or
+   any(url_decode(http.request.uri.args.names[*], "r")[*] contains "<")
    ```
 
 5. **A check for logins, forms and visitors from abroad**, with the action Managed Challenge.
@@ -88,6 +114,7 @@ The quota starts again at 00:00 UTC. Until then, routes with **Fail open** send 
 | ----------------------------------------------------- | -------------------------------------------------------- |
 | All firewall rules, rate limit and browser check      | Checks of what is inside forms, JSON and uploads         |
 | Attack text in the address, cookies and other headers | Order rules, such as quantity, session and security code |
+| REST API closed for visitors without a login          | Background requests that no visitor uses                 |
 | Uploaded files with PHP cannot run (rule 3)           | Limits per minute for orders, logins and other forms     |
 
 A shop keeps selling, and an attacker still has to pass the browser check first. For an estimate, open **Analytics** of

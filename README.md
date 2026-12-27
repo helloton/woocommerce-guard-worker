@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/helloton/woocommerce-guard-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/helloton/woocommerce-guard-worker/actions/workflows/ci.yml)
 
-A Cloudflare Worker that stops dangerous requests and abnormal orders before they reach WooCommerce.
-One Worker protects every store in a Cloudflare account, and it is built to fit the Workers Free plan.
+A Cloudflare Worker that stops dangerous requests and abnormal orders before they reach WooCommerce. One Worker protects
+every store in a Cloudflare account, and it is built to fit the Workers Free plan.
 
 ## What it does
 
@@ -11,8 +11,10 @@ The Cloudflare WAF sees addresses and headers. This Worker also reads what is in
 
 | Kind              | Examples                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------- |
-| Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Slider Revolution, Duplicator       |
-| Permission tricks | REST API through a form, many API calls in one, sign-up as administrator                |
+| Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Post SMTP and others                |
+| Unknown holes     | Every background request and part of the REST API that the pages of a store do not use  |
+| Permission tricks | REST API through a form, pages of wp-admin on the store, sign-up as administrator       |
+| Forged payments   | Results of 2C2P that would cancel an order or show its secret key                       |
 | Attack text       | Script and SQL injection, path traversal, PHP code, serialized objects, also in headers |
 | Uploads           | Files that can run on the server, file types that the store does not want               |
 | Abnormal orders   | Orders that skip the checkout page, wrong quantities, links in names                    |
@@ -27,7 +29,7 @@ runs out, requests go straight to the store.
 
 ```bash
 npm install
-npm test        # all tests in the real Workers runtime, fails below 100% coverage
+npm test        # all tests in the real Workers runtime, on all CPU cores, fails below 100% coverage
 npm run lint    # code style
 npm run dev     # local preview
 ```
@@ -47,10 +49,10 @@ Every push to `main` is tested and deployed by Cloudflare. See [Operations](docs
 ```text
 src/
   index.js            Entry point: checks a request, then forwards or answers it, and writes the log
-  config/             Default settings, rules, attack text, messages, and how to recognise orders
+  config/             Default settings, rules, attack text, messages, orders, and what visitors use
   engine/             Rule language, settings per store, and the loop that runs the rules
   request/            Reads forms, JSON and uploads the way PHP does
-  checks/             Attack text, limits per minute, and confirmation of store staff
+  checks/             Attack text, unused doors, payment results, limits per minute, and store staff
   response/           The reply that a visitor gets, and the lines for robots.txt
 test/                 One file per topic, with a stand-in for WordPress in test/support
 docs/                 Guides

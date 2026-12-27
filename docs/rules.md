@@ -11,16 +11,22 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | `too-large`             | Forms and files above the limits                                                  | no    |
 | `too-many-fields`       | Forms with more fields than `maxFields`                                           | no    |
 | `form-format`           | Forms sent in a way that browsers never use, which can hide data                  | no    |
-| `plugin-exploit`        | Known holes in popular plugins                                                    | no    |
-| `rest-route`            | REST API calls hidden in a form, and many calls in one                            | no    |
+| `plugin-exploit`        | Known holes in plugins that are open on every page                                | no    |
+| `rest-route`            | REST API calls hidden in a form                                                   | no    |
 | `user-scan`             | Attempts to collect the names of accounts                                         | no    |
+| `unused-action`         | Background requests that no visitor needs                                         | no    |
+| `unused-api`            | Parts of the REST API that no visitor needs                                       | no    |
+| `admin-page`            | Names of pages of wp-admin, sent to a page of the store                           | no    |
 | `staff-role`            | Forms that ask for a staff role                                                   | no    |
 | `payment-result-misuse` | Logins, carts and orders sent through the address of payment results              | no    |
+| `payment-rate`          | More than 30 payment results of 2C2P per minute from one address                  | no    |
+| `payment-forgery`       | Payment results of 2C2P for an order that the sender does not know                | no    |
 | `script-injection`      | JavaScript and HTML that runs code                                                | no    |
 | `sql-injection`         | SQL commands                                                                      | no    |
 | `path-traversal`        | Paths to files that are not part of the site                                      | no    |
 | `internal-address`      | The address where a cloud server shows its own keys                               | no    |
 | `php-code`              | PHP code, dangerous PHP functions and commands for the server                     | no    |
+| `shortcode-injection`   | Shortcodes and Avada tokens, which many plugins run for everyone                  | no    |
 | `object-injection`      | Serialized PHP objects                                                            | no    |
 | `header-attack`         | Attack text in cookies and other headers                                          | yes   |
 | `upload-type`           | Files that can run, or that are not in `uploadTypes`                              | no    |
@@ -39,12 +45,17 @@ The rules from `script-injection` to `object-injection` look at the values and n
 the path. `header-attack` looks for the same text in headers. In payment results from a gateway, `script-injection` only
 records, because a gateway may send back the name of a product with HTML, and a real payment must never be lost.
 
-`plugin-exploit` lets visitors use only the background requests that the pages of Avada need. All others belong to its
-editor, and some of them check no permission. When a new version of Avada adds one for visitors, the log shows its name
-as `action`, and it must be added to `AVADA_EDITOR` in `rules.js`.
+`unused-action` and `unused-api` stop holes that nobody knows yet, and many known ones that need no rule of their own.
+The list of what visitors use is in [`visitors.js`](../src/config/visitors.js), and a store
+[can add more](configuration.md#open-more-for-visitors).
 
-WordPress accepts most forms at every address, so no rule trusts the usual address of a form. A login that is sent to the
-cart page counts like one on the account page.
+`payment-forgery` is for the plugin of 2C2P up to version 7.0.3, which cancels an order when the signature of a result
+is wrong. A real result comes to the address that the plugin made for this order, with the number and the secret key of
+the order in it. The Worker asks WooCommerce whether the key is right. When WooCommerce does not answer, the result
+passes, because a real payment must never be lost.
+
+WordPress accepts most forms at every address, so no rule trusts the usual address of a form. A login that is sent to
+the cart page counts like one on the account page.
 
 Staff are exempt only for requests from the pages of the store. A dangerous link from a mail or another site is stopped
 for them too.
@@ -73,8 +84,10 @@ All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rul
 | `file`                                 | Name of an uploaded file                                                |
 | `order`                                | `true` for any order, or the kind: `classic`, `block`, `direct`         |
 | `paymentResult`                        | `true` for a payment result from a gateway                              |
+| `suspicious`                           | `true` when attack text may be somewhere in the request                 |
 | `sameSite`                             | `true` when the request comes from a page of the same store             |
 | `problem`                              | `too-large`, `too-many-fields` or `form-format`                         |
+| `any`                                  | A list of conditions, and one of them is enough                         |
 | `not`                                  | Conditions that must not be true                                        |
 | `except`                               | Field names that the rule never looks at                                |
 | `test`                                 | A function `(visit) => true` for any other check, only in code          |
@@ -103,5 +116,6 @@ When a name must be a pattern, write pairs: `body: [[/^ref_\d+$/, '*']]`.
 | `limitPerMinute` | Reacts only after this many matches per minute from one visitor |
 | `appliesToStaff` | `true` also applies the rule to store staff                     |
 | `logOnlyWhen`    | Conditions under which the rule only records                    |
+| `unless`         | A last check that may ask WordPress, only in code               |
 | `message`        | Text for the visitor                                            |
 | `status`         | HTTP status of the reply. The checkout page always gets 200     |

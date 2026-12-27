@@ -32,6 +32,8 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 | `maxFormKB`      | `256`    | Largest amount of text from a customer                                          |
 | `maxUploadMB`    | `10`     | Largest file from a customer                                                    |
 | `uploadTypes`    | `null`   | Accepted file extensions, or `null` for everything that cannot run              |
+| `visitorActions` | `[]`     | More background requests that visitors use                                      |
+| `visitorApis`    | `[]`     | More parts of the REST API that visitors use                                    |
 | `rules`          | `{}`     | Changes to rules by name                                                        |
 | `extraRules`     | `[]`     | More rules                                                                      |
 | `allow`          | `[]`     | Requests that are never stopped                                                 |
@@ -50,16 +52,52 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 }
 ```
 
-`crawlRules` keeps crawlers away from filters, sort orders and cart links, and says that texts may be used for search and
-answers but not for training. The [default](../src/config/defaults.js) fits WooCommerce, Avada and YITH. An own list
+`crawlRules` keeps crawlers away from filters, sort orders and cart links, and says that texts may be used for search
+and answers but not for training. The [default](../src/config/defaults.js) fits WooCommerce, Avada and YITH. An own list
 replaces it, and `[]` leaves `robots.txt` as it is. It has an effect only in the mode `"block"`.
+
+## Open more for visitors
+
+Every plugin opens doors for its own pages: background requests with an `action`, and parts of the REST API. Most of
+them are only for staff, but many plugins forget to check who asks. This is where most new holes are found, and a store
+that cannot update its plugins stays open. So visitors may use only what the pages of a store need, and everything else
+is for staff.
+
+The list is in [`visitors.js`](../src/config/visitors.js). It knows Avada, 2C2P, Seed Confirm, Slider Revolution,
+PixelYourSite, Smash Balloon, YITH One-Click Checkout and the forms of common plugins. When a store needs more, add the
+names in its settings:
+
+```json
+{
+  "example.com": {
+    "mode": "block",
+    "visitorActions": ["my_plugin_search", "my_form_*"],
+    "visitorApis": ["wc/store/*"]
+  }
+}
+```
+
+1. **Watch.** In the mode `"log"`, or with
+   `"rules": { "unused-action": { "mode": "log" }, "unused-api": { "mode": "log" } }`, the
+   [log](operations.md#read-the-log) shows each request that is not in the list, with its `action` or `path`.
+2. **Try each kind of page as a visitor**: home, shop, product, cart, checkout, account and every page with a form. A
+   search for `action` in the scripts of the plugins finds the rare ones.
+3. **Add the names that a page needs.** Do the same again after a plugin is added.
+
+| A store with                           | Needs in `visitorApis` |
+| -------------------------------------- | ---------------------- |
+| Cart or checkout blocks of WooCommerce | `wc/store/*`           |
+| A stock system or app with an API key  | `wc/v3/*`              |
+
+WooCommerce always asks for the key in `wc/v3/`. The same parts also need an exception in the
+[firewall](firewall.md#what-the-firewall-must-stop). Do not add `wp/v2/*`, because it lists the names of accounts.
 
 ## Add a store
 
 1. **Firewall.** Set up the rules in [Firewall and Worker](firewall.md). The Worker does not repeat their checks.
 
-2. **Routes.** In the zone of the store, open **Workers Routes** and add these routes for the Worker. Choose
-   **Fail open**, so the store keeps working when the daily quota runs out.
+2. **Routes.** In the zone of the store, open **Workers Routes** and add these routes for the Worker. Choose **Fail
+   open**, so the store keeps working when the daily quota runs out.
 
    ```text
    www.example.com/*
@@ -76,12 +114,13 @@ replaces it, and `[]` leaves `robots.txt` as it is. It has an effect only in the
 
    Redirect rules for the favicon and the name without www [save more](firewall.md#save-quota).
 
-4. **Watch.** The store now runs in log mode. Read the [log](operations.md#read-the-log) for a few days.
+4. **Watch.** The store now runs in log mode. Read the [log](operations.md#read-the-log) for a few days, and
+   [open what is missing](#open-more-for-visitors).
 
 5. **Protect.** When no real customer was caught, add the store to `SITES` with `"mode": "block"`.
 
 ## Quota
 
 The Workers Free plan allows 100,000 requests a day for all Workers and stores together, and 10 ms of CPU time per
-request. With the routes above, only pages, forms and background requests count. A page view needs about 0.1 ms.
+request. With the routes above, only pages, forms and background requests count. A page view needs far less than 1 ms.
 [Firewall and Worker](firewall.md#when-the-daily-quota-is-used-up) describes what happens when the quota is used up.
