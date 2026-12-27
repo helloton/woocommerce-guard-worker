@@ -32,8 +32,10 @@ export const SITES = {
 /**
  * What WordPress received, and its answers that differ from "store page" as { path: () => Response }.
  * Orders are { number: { key, status } }, and orderChecks holds each question of the Worker about an order.
+ * Without a shop, members are not kept out of wp-admin.
  */
-export const wordpress = { requests: [], staffChecks: [], orders: {}, orderChecks: [], answers: {} };
+const EMPTY = () => ({ requests: [], staffChecks: [], orders: {}, orderChecks: [], answers: {}, hasShop: true });
+export const wordpress = EMPTY();
 
 /** A member of staff in wp-admin, and on a page of the store, where browsers do not send the admin cookie */
 export const STAFF = { ...CUSTOMER, cookie: ADMIN_COOKIE + 'wordpress_logged_in_x=STAFF' };
@@ -44,7 +46,7 @@ export const log = { warnings: [], errors: [] };
 
 /** Every test starts with an empty store and an empty log, see setup.js */
 export function openStore() {
-  Object.assign(wordpress, { requests: [], staffChecks: [], orders: {}, orderChecks: [], answers: {} });
+  Object.assign(wordpress, EMPTY());
   Object.assign(log, { warnings: [], errors: [] });
   vi.spyOn(console, 'warn').mockImplementation((entry) => log.warnings.push(entry));
   vi.spyOn(console, 'error').mockImplementation((entry) => log.errors.push(entry));
@@ -65,17 +67,16 @@ function createCache() {
 async function answerLikeWordPress(input, init) {
   const request = new Request(input, init);
   const { pathname, search, searchParams } = new URL(request.url);
-  const isMember = /=STAFF/.test(request.headers.get('cookie') || '');
-  if (pathname === '/wp-admin/profile.php') {
-    wordpress.staffChecks.push('profile');
+  const role = /wordpress_logged_in_\w+=(STAFF|customer)/.exec(request.headers.get('cookie'))?.[1];
+  if (pathname.startsWith('/wp-admin/') && !request.headers.has('cf-ray')) {
+    const page = /[\w-]+(?=\.php$)/.exec(pathname)[0];
+    wordpress.staffChecks.push(page);
     if (request.redirect !== 'manual') return new Response('login page'); // a followed redirect also ends in 200
-    return isMember
-      ? new Response('profile page')
-      : new Response(null, { status: 302, headers: { location: '/my-account/' } });
+    return openAdminPage(page, role);
   }
   if (search === '?wp-edge-guard=staff') {
     wordpress.staffChecks.push('admin bar');
-    return new Response(isMember ? '<div id="wpadminbar"></div>' : '<main></main>');
+    return new Response(showAdminBar(role));
   }
   if (pathname.includes('/order-pay/') && request.headers.get('user-agent') === 'WP Edge Guard') {
     wordpress.orderChecks.push(pathname + search);
@@ -87,6 +88,20 @@ async function answerLikeWordPress(input, init) {
     body: new Uint8Array(await request.arrayBuffer()),
   });
   return wordpress.answers[pathname]?.() ?? new Response('store page');
+}
+
+/** WooCommerce sends customers to their account. Without it, every member can open the own profile, but no list of posts. */
+function openAdminPage(page, role) {
+  if (role === 'STAFF') return new Response('page of wp-admin');
+  if (role === undefined || wordpress.hasShop) return new Response(null, { status: 302, headers: { location: '/' } });
+  return new Response('page of wp-admin', { status: page === 'profile' ? 200 : 403 });
+}
+
+/** The black bar on a page. WooCommerce hides it from customers. */
+function showAdminBar(role) {
+  if (role === undefined || (role === 'customer' && wordpress.hasShop)) return '<main></main>';
+  const items = role === 'STAFF' ? ['new-content', 'my-account'] : ['my-account'];
+  return `<div id="wpadminbar">${items.map((id) => `<li id='wp-admin-bar-${id}' class="menupop"></li>`).join('')}</div>`;
 }
 
 /** The page for the payment of an order. WooCommerce shows the same error for every wrong key. */
