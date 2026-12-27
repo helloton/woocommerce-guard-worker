@@ -33,21 +33,18 @@ Set this up in the zone of a store before the Worker:
    (http.request.uri.path contains "/wp-json" and
     not http.request.uri.path contains "/wp-json/contact-form-7/" and
     not http.cookie contains "wordpress_logged_in_") or
-   (http.request.uri.path wildcard "*/readme.txt") or
-   (not cf.edge.server_port in {80 443})
+   (http.request.uri.path wildcard "*/readme.txt")
    ```
 
    The first part closes the REST API for visitors, except for the contact form. A cookie can be faked, so the Worker
    checks these addresses again and asks WordPress whether the login is real. When a store opens more in the
    [settings of the Worker](configuration.md#open-more-for-visitors), it needs one more exception here.
 
-   The last part closes the other ports that Cloudflare forwards, such as 8443. The control panel of a web server often
-   listens there.
-
-3. **Known holes**: PHP files outside of wp-admin, backups and settings files, forms and encoded queries for static
-   folders, and requests that no browser sends:
+3. **Known holes**: other ports, PHP files outside of wp-admin, backups and settings files, forms and encoded queries for
+   static folders, and requests that no browser sends:
 
    ```text
+   not cf.edge.server_port in {80 443} or
    http.request.uri.path.extension in {"bak" "env" "sql" "zip"} or
    ((starts_with(http.request.uri.path, "/wp-content/") or starts_with(http.request.uri.path, "/wp-includes/")) and
     (http.request.method eq "POST" or http.request.uri.query contains "%")) or
@@ -58,6 +55,9 @@ Set this up in the zone of a store before the Worker:
    (url_decode(http.request.uri, "r") wildcard "*wc-api=*2c2p*" and
     not http.request.uri wildcard "/checkout*/order-received/*key=wc_order_*")
    ```
+
+   The first line closes the other ports that Cloudflare forwards, such as 8443. The control panel of a web server often
+   listens there, and it would answer under the name of the store.
 
    Requests for static folders do not reach the Worker, so nothing else checks them.
 
@@ -78,8 +78,11 @@ Set this up in the zone of a store before the Worker:
 
 5. **A check for logins, forms and visitors from abroad**, with the action Managed Challenge.
 
-Rules 3 and 4 use functions, so they open only in the expression editor. Try a new pattern on names of ads and on real
-searches first: `*union*select*` would also stop an ad named "Reunion, selected bags".
+Rules 3 and 4 use functions and the port, so they open only in the expression editor. Try a new pattern on names of ads
+and on real searches first: `*union*select*` would also stop an ad named "Reunion, selected bags".
+
+The one **rate limit** of the Free plan can look at the path, but not at the query. Use it for the pages with logins,
+orders and forms. The Worker counts what only the query or a form shows, such as payment results at `?wc-api=`.
 
 ## Exceptions to the browser check
 
