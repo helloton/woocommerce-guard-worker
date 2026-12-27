@@ -25,7 +25,7 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | `sql-injection`         | SQL commands                                                                      | no    |
 | `path-traversal`        | Paths to files that are not part of the site                                      | no    |
 | `internal-address`      | The address where a cloud server shows its own keys                               | no    |
-| `php-code`              | PHP code, dangerous PHP functions and commands for the server                     | no    |
+| `php-code`              | PHP code, code in the tags of page caches, commands for the server                | no    |
 | `shortcode-injection`   | Shortcodes and Avada tokens, which many plugins run for everyone                  | no    |
 | `object-injection`      | Serialized PHP objects                                                            | no    |
 | `header-attack`         | Attack text in cookies and other headers                                          | yes   |

@@ -42,6 +42,8 @@ it.each([
   'order [12] "black" = 1',
   'size {S, M, L} or {user name}',
   'ad {{site_source_name}} and {campaign, group}',
+  '<!-- wp:paragraph -->Pasted from an editor<!-- /wp:paragraph -->',
+  'the brown one <-- this one --> not the black one',
 ])('%s', async (note) => {
   await expectPass('/', { form: { note }, headers: CUSTOMER });
   await expectPass('/?s=' + encodeURIComponent(note));

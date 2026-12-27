@@ -38,6 +38,7 @@ export const ATTACK_TEXT = {
   ],
   'php-code': [
     /<\?(php|=)/i,
+    /<!--\s*(mfunc|mclude|dynamic-cached-content)\b/i, // W3 Total Cache and WP Super Cache run the code in it: CVE-2025-9501
     /\b(eval|assert|shell_exec|passthru|proc_open|call_user_func(_array)?|create_function|file_put_contents|base64_decode|gzinflate|str_rot13|phpinfo)\s*\(/i,
     /\b(system|exec|popen)\(\s*(['"]|\$[a-z_{]|(chr|hex2bin|implode|strrev|urldecode|current|end|next|pos|reset|array_\w+|get\w+)\s*\()/i, // system('id')
     /\b(system|exec|popen)\s+\(\s*(\$[a-z_{]|(?<quote>['"])[^'"]{0,200}\k<quote>\s*\)\s*;)/i, // system ('id');
