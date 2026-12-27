@@ -1,0 +1,119 @@
+/** Known holes in plugins that open on every page of a store. The ones behind a background request are in visitors.test.js. */
+import { describe, it } from 'vitest';
+import { randomBytes } from './support/forms.js';
+import { ACTION, AJAX, API, CUSTOMER, FEEDBACK, MEMBER, POST, STORE, expectPass, expectStop } from './support/store.js';
+
+const RESULT = '/?wc-api=WC_Gateway_2c2p';
+const LOGIN = 'Basic ' + btoa('a:b');
+const SCRIPT = { 'sgpb-is-preview': '0', 'sgpb-WillOpen': 'alert(1)' };
+
+describe('a known hole', () => {
+  it.each([
+    ['Avada Builder, render logic', AJAX, { form: { action: ACTION, render_logics: 'W10=' } }],
+    ['Popup Builder, script', '/', { form: SCRIPT }],
+    ['the same in a form with a file', '/', { files: [['f', randomBytes(3e6), 'a.jpg'], ...Object.entries(SCRIPT)] }],
+    ['the same in the address', '/?' + new URLSearchParams(SCRIPT), {}],
+    ['the same behind a path that ends in .css', '/x.css?' + new URLSearchParams(SCRIPT), {}],
+    ['the same through the address of payment results', RESULT, { form: SCRIPT }],
+    ['the same on the domain without www', '/', { form: SCRIPT, host: STORE.replace('www.', '') }],
+    ['CFDB7, deletion of a file', FEEDBACK, { files: Object.entries({ 'your-name': 'x', attackcfdb7_file: 'x' }) }],
+    ['All-In-One Security, unsigned command', '/', { form: { udrpc_message: 'x', format: '1', key_name: 'x' } }],
+  ])('%s', async (_, path, options) => {
+    await expectStop('plugin-exploit', path, { ...options, headers: CUSTOMER });
+  });
+
+  it.each([
+    ['in a form', AJAX, { form: { action: ACTION } }],
+    ['in an address', `${POST}?action=${ACTION}`, {}],
+  ])('All-in-One WP Migration, login header that it would save: %s', async (_, path, options) => {
+    await expectStop('plugin-exploit', path, { ...options, headers: { ...CUSTOMER, authorization: LOGIN } });
+    await expectStop('plugin-exploit', path, {
+      ...options,
+      headers: { ...CUSTOMER, authorization: LOGIN.toLowerCase() },
+    });
+    await expectPass('/shop/', { headers: { authorization: LOGIN } });
+  });
+});
+
+describe('mails that the store has sent', () => {
+  const MAIL = 'page=postman_email_log&view=log&log_id=1';
+
+  it.each([
+    ['on the home page', '/?' + MAIL],
+    ['in wp-admin', '/wp-admin/admin.php?' + MAIL],
+    ['through a background request', `${AJAX}?action=${ACTION}&${MAIL}`],
+    ['with encoded letters', '/?%70age=%2570ostman_email_log&view=log&log%5Fid=1'],
+    ['with a space before the name', '/?+page=postman_email_log&view=log&log_id=1'],
+    ['behind another page', '/shop/?page=2&' + MAIL],
+  ])('are private: %s', async (_, path) => {
+    await expectStop('plugin-exploit', path);
+    await expectStop('plugin-exploit', path, { headers: MEMBER });
+  });
+
+  it('have a list that staff can open from a bookmark, because WordPress asks for a login there', async () => {
+    await expectPass('/wp-admin/admin.php?page=postman_email_log', { headers: { 'sec-fetch-site': 'none' } });
+  });
+});
+
+describe('text that a plugin would run', () => {
+  it.each([
+    '[acf field="user_email" post_id="user_1"]',
+    '[acf field=user_email post_id=user_1]',
+    "x [wpcode id='5']",
+    '[contact-form-7 id="5" title="x"]',
+    '[user_list role=administrator]',
+    '[embed width="1"]http://192.0.2.1/[/embed]',
+    '&#91;fusion_text a="1"&#93;',
+    '[fusion_toc render_logics="W3s="]',
+    '{"a":{"render_logics":"W3s="}}',
+    '{action_hook,action_name:wp_scheduled_delete}',
+    '{ action , wp_scheduled_delete }',
+    'Ann {user_meta,user_id:1,field:billing_email}',
+    '{shortcode,x}',
+    '{post_custom_field,x}',
+    '{acf_text,field:x}',
+    '{woo_order_billing_phone,order_id:5}',
+    '&#123;action_hook,x&#125;',
+  ])('%s', async (text) => {
+    const headers = CUSTOMER;
+    await expectStop('shortcode-injection', '/?type=x&recaptcha_error=' + encodeURIComponent(text));
+    await expectStop('shortcode-injection', AJAX, { form: { action: ACTION, 'args[link_target]': text }, headers });
+    // Avada sends its form inside of one field
+    const formData = new URLSearchParams({ name: text, message: 'hello' }).toString();
+    await expectStop('shortcode-injection', AJAX, { form: { action: 'fusion_form_submit_ajax', formData }, headers });
+  });
+});
+
+describe('ways around WordPress permissions', () => {
+  const headers = CUSTOMER;
+  const API_IN_FORM = { form: { rest_route: '/wp/v2/users' }, headers };
+
+  it.each([
+    ['REST API through a form', 'rest-route', '/shop/', API_IN_FORM],
+    ['REST API with a dot', 'rest-route', '/', { form: 'rest.route=/wp/v2/users', headers }],
+    ['REST API with an open bracket', 'rest-route', '/', { form: 'rest%5Broute=/wp/v2/users', headers }],
+    ['REST API with a hidden end of the name', 'rest-route', '/', { form: 'rest_route%00x=/wp/v2/users', headers }],
+    ['REST API with an encoded letter', 'rest-route', '/?%72est_route=/wp/v2/users', {}],
+    ['REST API behind the name of a static file', 'rest-route', '/x.css?%72est_route=/wp/v2/users', {}],
+    ['REST API in JSON', 'rest-route', '/', { json: { a: null, rest_route: '/wp/v2/users' }, headers }],
+    ['REST API with a made-up login header', 'rest-route', API, { ...API_IN_FORM, headers: { authorization: 'x' } }],
+    ['sign-up as administrator', 'staff-role', '/my-account/', { form: { wp_user_role: 'administrator' }, headers }],
+    [
+      'sign-up with a role in a list',
+      'staff-role',
+      '/my-account/',
+      { form: { 'user[role]': 'shop_manager' }, headers },
+    ],
+    ['sign-up with capabilities', 'staff-role', '/', { form: { 'wp_capabilities[administrator]': '1' }, headers }],
+    ['names of accounts by number', 'user-scan', '/?author=1', {}],
+    ['names of accounts by number, with an encoded letter', 'user-scan', '/?%61uthor=1', {}],
+    ['names of accounts by number, as a list', 'user-scan', '/shop/?author[]=2', {}],
+    ['names of accounts by number, behind the address of wp-admin', 'user-scan', '/wp-admin/x/?author=1', {}],
+    ['page of wp-admin on a page of the store', 'admin-page', '/?page=some-plugin-export', {}],
+    ['page of wp-admin behind a page number', 'admin-page', '/shop/?page=2&page=some-plugin', {}],
+    ['page of wp-admin in the background', 'admin-page', AJAX, { form: { action: ACTION, page: 'a' }, headers }],
+    ['settings of WordPress', 'admin-page', '/', { form: { option_page: 'general' }, headers }],
+  ])('%s', async (_, rule, path, options) => {
+    await expectStop(rule, path, options);
+  });
+});

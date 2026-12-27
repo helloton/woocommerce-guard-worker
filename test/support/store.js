@@ -1,47 +1,70 @@
 /** A stand-in for a WooCommerce store behind the Worker */
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import worker from '../../src/index.js';
 import { multipart, toBytes } from './forms.js';
 
 export const STORE = 'https://www.example.com';
 export const AJAX = '/wp-admin/admin-ajax.php';
+export const POST = '/wp-admin/admin-post.php';
+export const FEEDBACK = '/wp-json/contact-form-7/v1/contact-forms/5/feedback';
 export const SERVER_IP = '192.0.2.10';
 export const SESSION = 'wp_woocommerce_session_abc=1; woocommerce_items_in_cart=1';
 export const CUSTOMER = { origin: STORE, referer: STORE + '/checkout/', cookie: SESSION };
 export const MEMBER = { ...CUSTOMER, cookie: SESSION + '; wordpress_logged_in_x=customer' };
+export const ADMIN_COOKIE = `wordpress_sec_${'a'.repeat(32)}=x; `;
 export const THAI_NAME = '\u0e2a\u0e21\u0e0a\u0e32\u0e22 \u0e43\u0e08\u0e14\u0e35';
+
+/** A background request and a part of the REST API that visitors of this store may use, for tests of what is in them */
+export const ACTION = 'my_plugin_show';
+export const API = '/wp-json/my-plugin/v1/items';
 
 export const SITES = {
   '*': { serverIPs: [SERVER_IP, '2001:db8::10'] },
-  'example.com': { mode: 'block', uploadTypes: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'pdf'] },
+  'example.com': {
+    mode: 'block',
+    uploadTypes: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'pdf'],
+    visitorActions: [ACTION],
+    visitorApis: ['my-plugin/*', 'wc/store/*', 'wc/v3/*'],
+  },
 };
 
-/** What WordPress received, and its answers that differ from "store page" as { path: () => Response } */
-export const wordpress = { requests: [], staffChecks: [], answers: {} };
+/**
+ * What WordPress received, and its answers that differ from "store page" as { path: () => Response }.
+ * Orders are { number: { key, status } }, and orderChecks holds each question of the Worker about an order.
+ */
+export const wordpress = { requests: [], staffChecks: [], orders: {}, orderChecks: [], answers: {} };
+
+/** A member of staff in wp-admin, and on a page of the store, where browsers do not send the admin cookie */
+export const STAFF = { ...CUSTOMER, cookie: ADMIN_COOKIE + 'wordpress_logged_in_x=STAFF' };
+export const STAFF_ON_PAGE = { ...CUSTOMER, cookie: 'wordpress_logged_in_x=STAFF' };
 
 /** What the Worker wrote to the log */
 export const log = { warnings: [], errors: [] };
 
-beforeEach(() => {
-  wordpress.requests = [];
-  wordpress.staffChecks = [];
-  wordpress.answers = {};
-  log.warnings = [];
-  log.errors = [];
+/** Every test starts with an empty store and an empty log, see setup.js */
+export function openStore() {
+  Object.assign(wordpress, { requests: [], staffChecks: [], orders: {}, orderChecks: [], answers: {} });
+  Object.assign(log, { warnings: [], errors: [] });
   vi.spyOn(console, 'warn').mockImplementation((entry) => log.warnings.push(entry));
   vi.spyOn(console, 'error').mockImplementation((entry) => log.errors.push(entry));
   vi.spyOn(globalThis, 'fetch').mockImplementation(answerLikeWordPress);
+  vi.spyOn(caches, 'open').mockResolvedValue(createCache());
   vi.spyOn(Date, 'now').mockReturnValue(Date.now()); // limits count per minute, and a new minute must not start in a test
-});
+}
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+/** A cache in memory, because the one of the test runtime needs milliseconds for each answer */
+function createCache() {
+  const saved = new Map();
+  return {
+    match: async (key) => (saved.has(key) ? new Response(saved.get(key)) : undefined),
+    put: async (key, response) => void saved.set(key, await response.text()),
+  };
+}
 
 async function answerLikeWordPress(input, init) {
   const request = new Request(input, init);
-  const { pathname, search } = new URL(request.url);
+  const { pathname, search, searchParams } = new URL(request.url);
   const isMember = /=STAFF/.test(request.headers.get('cookie') || '');
   if (pathname === '/wp-admin/profile.php') {
     wordpress.staffChecks.push('profile');
@@ -54,6 +77,10 @@ async function answerLikeWordPress(input, init) {
     wordpress.staffChecks.push('admin bar');
     return new Response(isMember ? '<div id="wpadminbar"></div>' : '<main></main>');
   }
+  if (pathname.includes('/order-pay/') && request.headers.get('user-agent') === 'WooCommerce Guard') {
+    wordpress.orderChecks.push(pathname + search);
+    return wordpress.answers[pathname]?.() ?? showOrder(/\d+/.exec(pathname)[0], searchParams.get('key'));
+  }
   wordpress.requests.push({
     method: request.method,
     path: pathname + search,
@@ -62,10 +89,19 @@ async function answerLikeWordPress(input, init) {
   return wordpress.answers[pathname]?.() ?? new Response('store page');
 }
 
+/** The page for the payment of an order. WooCommerce shows the same error for every wrong key. */
+function showOrder(number, key) {
+  const { key: secret, status } = wordpress.orders[number] || {};
+  const showError = (text) =>
+    new Response(`<main><ul class="woocommerce-error" role="alert">\n<li>${text}</li>\n</ul></main>`);
+  if (key !== secret) return showError('Sorry, this order is invalid.');
+  return status === 'waiting' ? new Response('<ul class="order_details"></ul>') : showError(`Your order is ${status}.`);
+}
+
 let visitors = 0;
 
-/** Every request comes from another visitor, unless a test gives an IP */
-function nextIp() {
+/** The address of a new visitor. Every request comes from another one, unless a test gives an IP. */
+export function newIp() {
   visitors++;
   return `10.${(visitors >> 16) & 255}.${(visitors >> 8) & 255}.${visitors & 255}`;
 }
@@ -101,7 +137,7 @@ export async function send(path, options = {}) {
     method,
     headers = {},
     country = 'TH',
-    ip = nextIp(),
+    ip = newIp(),
     cf = { country, asn: 1 },
     env = { SITES },
     host = STORE,
@@ -129,7 +165,7 @@ export async function send(path, options = {}) {
   const ctx = createExecutionContext();
   const response = await worker.fetch(request, env, ctx);
   await waitOnExecutionContext(ctx);
-  const text = await response.text();
+  const text = new TextDecoder().decode(await response.arrayBuffer());
   if (writer) await writer.abort().catch(() => {}); // the runtime also drops what was not read
 
   const stopped = log.warnings.at(-1)?.guard === 'blocked' && text !== 'store page';

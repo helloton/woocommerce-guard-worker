@@ -1,7 +1,7 @@
-/** What a visitor sees after a request was stopped */
+/** What a visitor sees after a request was stopped, and what the owner of the store finds in the log */
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { AJAX, CUSTOMER, STORE, send, wordpress } from './support/store.js';
+import { ACTION, AJAX, CUSTOMER, STORE, expectStop, log, newIp, send, wordpress } from './support/store.js';
 
 const SECURITY =
   'This request was stopped by our security check. Please review your details and try again, or contact us.';
@@ -106,13 +106,41 @@ describe('message', () => {
     [
       'limit',
       AJAX,
-      { form: { action: 'seed_confirm' }, headers: CUSTOMER, ip: '198.51.100.55' },
+      { form: { action: 'seed_comfirm_submit' }, headers: CUSTOMER, ip: newIp() },
       'Too many attempts. Please wait a minute and try again.',
     ],
   ])('says what to do: %s', async (_, path, options, words) => {
     let result = await send(path, options);
     for (let i = 0; i < 20 && result.rule === 'passed'; i++) result = await send(path, options);
     expect(result.text).toContain(words);
+  });
+});
+
+describe('the log', () => {
+  it('says what was stopped, without the text itself', async () => {
+    const form = { note: '<script>secret</script>', action: ACTION };
+    await expectStop('script-injection', AJAX, { form, headers: CUSTOMER, country: 'RU' });
+    expect(log.warnings).toEqual([
+      {
+        message: 'blocked: script-injection www.example.com',
+        guard: 'blocked',
+        rule: 'script-injection',
+        field: 'note',
+        action: ACTION,
+        host: 'www.example.com',
+        path: AJAX,
+        method: 'POST',
+        country: 'RU',
+        asn: 1,
+        ray: 'abc123-BKK',
+      },
+    ]);
+  });
+
+  it('names the shop action, but not when it could be anything else', async () => {
+    await expectStop('script-injection', '/?wc-ajax=get_x&s=%3Cscript%3E');
+    await expectStop('script-injection', '/?action=%3Cscript%3E');
+    expect(log.warnings.map(({ action }) => action)).toEqual(['get_x', undefined]);
   });
 });
 

@@ -6,6 +6,9 @@ export default defineConfig({
   plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })],
   test: {
     include: ['test/**/*.test.js'],
+    setupFiles: ['test/support/setup.js'],
+    maxWorkers: '100%', // one runtime per CPU core, and each of them runs many files
+    isolate: false,
     coverage: {
       provider: 'istanbul', // workerd does not report native coverage
       include: ['src/**'],

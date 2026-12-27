@@ -10,7 +10,7 @@ export function toBytes(value) {
   return typeof value === 'string' ? new TextEncoder().encode(value) : value;
 }
 
-export function join(...parts) {
+function join(...parts) {
   const all = parts.map(toBytes);
   const data = new Uint8Array(all.reduce((sum, part) => sum + part.length, 0));
   let at = 0;

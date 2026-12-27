@@ -1,12 +1,12 @@
 /** Forms with files: what browsers send must pass, and a layout that could hide something must not */
 import { describe, it } from 'vitest';
 import { multipart, randomBytes } from './support/forms.js';
-import { AJAX, CUSTOMER, expectPass, expectStop } from './support/store.js';
+import { CUSTOMER, expectPass, expectStop } from './support/store.js';
 
-const EXPLOIT = 'fusion_get_widget_markup';
+const EXPLOIT = 'W10=';
 const TYPE = 'multipart/form-data; boundary=XyZ';
 const DISPOSITION = 'Content-Disposition: form-data; ';
-const ACTION = [`${DISPOSITION}name="action"`, EXPLOIT];
+const FIELD = [`${DISPOSITION}name="render_logics"`, EXPLOIT]; // a known hole of a plugin
 
 /** A form with full control over every line. A part is [headers, value]. */
 function rawForm(parts, { mark = 'XyZ', line = '\r\n' } = {}) {
@@ -23,13 +23,13 @@ describe('browsers and common programs', () => {
     ['curl', '------------------------d74496d66958873e', ''],
   ])('%s', async (_, mark, quote) => {
     const fields = [
-      ['action', 'seed_confirm'],
+      ['email', 'a@b.com'],
       ['empty', ''],
       ['name', 'say "hi" \\o/'],
       ['slip', randomBytes(200000), 'slip%22 (1).JPG'],
     ];
     const type = `multipart/form-data; charset=utf-8; boundary=${quote}${mark}${quote}`;
-    await expectPass('/wp-admin/admin-post.php', { raw: multipart(fields, mark).body, type, headers: CUSTOMER });
+    await expectPass('/contact/', { raw: multipart(fields, mark).body, type, headers: CUSTOMER });
   });
 
   it.each([
@@ -41,68 +41,71 @@ describe('browsers and common programs', () => {
     ['Windows path as a file name', rawForm([[`${DISPOSITION}name="f"; filename="C:\\Users\\me\\slip.jpg"`, 'abc']])],
     [
       'file with lines that look like a mark',
-      rawForm([[`${DISPOSITION}name="f"; filename="a.png"`, '\n--\r\n--abc\r\n--Xy\r\nx-XyZ\r\nname="action"']]),
+      rawForm([[`${DISPOSITION}name="f"; filename="a.png"`, '\n--\r\n--abc\r\n--Xy\r\nx-XyZ\r\nname="render_logics"']]),
     ],
     ['form without fields', '--XyZ--\r\n'],
   ])('%s', async (_, raw) => {
-    await expectPass('/wp-admin/admin-post.php', { raw, type: TYPE, headers: CUSTOMER });
+    await expectPass('/contact/', { raw, type: TYPE, headers: CUSTOMER });
   });
 
   it('PHP cannot read a form without a mark name, so it is harmless', async () => {
-    await expectPass(AJAX, { raw: 'action=' + EXPLOIT, type: 'multipart/form-data', headers: CUSTOMER });
+    await expectPass('/', { raw: 'render_logics=' + EXPLOIT, type: 'multipart/form-data', headers: CUSTOMER });
   });
 });
 
 describe('rare but valid layouts are read', () => {
   it.each([
-    ['lines without CR', rawForm([ACTION], { line: '\n' }), TYPE],
-    ['name without quotes', rawForm([[`${DISPOSITION}name=action`, EXPLOIT]]), TYPE],
-    ['capitals in the type', rawForm([ACTION]), 'Multipart/Form-Data; Boundary=XyZ'],
-    ['empty line at the start', '\r\n' + rawForm([ACTION]), TYPE],
-    ['bare line end at the start', '\n' + rawForm([ACTION]), TYPE],
+    ['lines without CR', rawForm([FIELD], { line: '\n' }), TYPE],
+    ['name without quotes', rawForm([[`${DISPOSITION}name=render_logics`, EXPLOIT]]), TYPE],
+    ['capitals in the type', rawForm([FIELD]), 'Multipart/Form-Data; Boundary=XyZ'],
+    ['empty line at the start', '\r\n' + rawForm([FIELD]), TYPE],
+    ['bare line end at the start', '\n' + rawForm([FIELD]), TYPE],
     [
       'misleading file name in another header',
-      rawForm([[`Content-Type: text/plain; filename="a.jpg"\r\n${ACTION[0]}`, EXPLOIT]]),
+      rawForm([[`Content-Type: text/plain; filename="a.jpg"\r\n${FIELD[0]}`, EXPLOIT]]),
       TYPE,
     ],
   ])('%s', async (_, raw, type) => {
-    await expectStop('plugin-exploit', AJAX, { raw, type, headers: CUSTOMER });
+    await expectStop('plugin-exploit', '/', { raw, type, headers: CUSTOMER });
   });
 });
 
 describe('layouts that could hide something', () => {
   it.each([
-    ['name given twice', rawForm([[`${DISPOSITION}name="x"; name="action"`, EXPLOIT]])],
-    ['space before the equals sign', rawForm([[`${DISPOSITION}name="action"; name ="x"`, EXPLOIT]])],
-    ['single quotes', rawForm([[`${DISPOSITION}name='action'`, EXPLOIT]])],
-    ['two disposition headers', rawForm([[`${ACTION[0]}\r\n${DISPOSITION}name="f"; filename="a.jpg"`, EXPLOIT]])],
+    ['name given twice', rawForm([[`${DISPOSITION}name="x"; name="render_logics"`, EXPLOIT]])],
+    ['space before the equals sign', rawForm([[`${DISPOSITION}name="render_logics"; name ="x"`, EXPLOIT]])],
+    ['single quotes', rawForm([[`${DISPOSITION}name='render_logics'`, EXPLOIT]])],
+    ['two disposition headers', rawForm([[`${FIELD[0]}\r\n${DISPOSITION}name="f"; filename="a.jpg"`, EXPLOIT]])],
     ['no disposition header', rawForm([['Content-Type: text/plain', EXPLOIT]])],
-    ['disposition of another kind', rawForm([['Content-Disposition: attachment; name="action"', EXPLOIT]])],
+    ['disposition of another kind', rawForm([['Content-Disposition: attachment; name="render_logics"', EXPLOIT]])],
     ['disposition without a name', rawForm([['Content-Disposition: form-data', EXPLOIT]])],
     ['file without a field name', rawForm([[`${DISPOSITION}filename="a.jpg"`, EXPLOIT]])],
-    ['folded header', rawForm([[`${DISPOSITION}name="x"\r\n ; name="action"`, EXPLOIT]])],
-    ['header without a colon', rawForm([[`${DISPOSITION}name="x"\r\n; name="action"`, EXPLOIT]])],
-    ['escaped quote that hides a file name', rawForm([[`${DISPOSITION}name="action\\"; filename="a.jpg"`, EXPLOIT]])],
-    ['hidden end of a name', rawForm([[`${DISPOSITION}name="action\0x"`, EXPLOIT]])],
-    ['header above 4 KB', rawForm([[`${ACTION[0]}; pad="${'x'.repeat(6000)}"`, EXPLOIT]])],
+    ['folded header', rawForm([[`${DISPOSITION}name="x"\r\n ; name="render_logics"`, EXPLOIT]])],
+    ['header without a colon', rawForm([[`${DISPOSITION}name="x"\r\n; name="render_logics"`, EXPLOIT]])],
+    [
+      'escaped quote that hides a file name',
+      rawForm([[`${DISPOSITION}name="render_logics\\"; filename="a.jpg"`, EXPLOIT]]),
+    ],
+    ['hidden end of a name', rawForm([[`${DISPOSITION}name="render_logics\0x"`, EXPLOIT]])],
+    ['header above 4 KB', rawForm([[`${FIELD[0]}; pad="${'x'.repeat(6000)}"`, EXPLOIT]])],
     [
       'text after a mark',
-      `--XyZ\r\n${DISPOSITION}name="a"\r\n\r\n1\r\n--XyZjunk\r\n${DISPOSITION}name="d"; filename="d.jpg"\r\n${rawForm([ACTION])}`,
+      `--XyZ\r\n${DISPOSITION}name="a"\r\n\r\n1\r\n--XyZjunk\r\n${DISPOSITION}name="d"; filename="d.jpg"\r\n${rawForm([FIELD])}`,
     ],
-    ['mark in the middle of a line', `--XyZ\r\n${DISPOSITION}name="a"; filename=""\r\n\r\nx${rawForm([ACTION])}`],
-    ['mark directly after a header', `--XyZ\r\n${DISPOSITION}name="a"; filename=""\r\n\r\n${rawForm([ACTION])}`],
-    ['text before the first mark', 'x'.repeat(5120) + rawForm([ACTION])],
-    ['first mark with another name', `--XyA\r\n${ACTION[0]}\r\n\r\n${EXPLOIT}\r\n--XyZ--\r\n`],
+    ['mark in the middle of a line', `--XyZ\r\n${DISPOSITION}name="a"; filename=""\r\n\r\nx${rawForm([FIELD])}`],
+    ['mark directly after a header', `--XyZ\r\n${DISPOSITION}name="a"; filename=""\r\n\r\n${rawForm([FIELD])}`],
+    ['text before the first mark', 'x'.repeat(5120) + rawForm([FIELD])],
+    ['first mark with another name', `--XyA\r\n${FIELD[0]}\r\n\r\n${EXPLOIT}\r\n--XyZ--\r\n`],
     [
       'part after the closing mark',
-      `${rawForm([[`${DISPOSITION}name="a"`, '1']])}${ACTION[0]}\r\n\r\n${EXPLOIT}\r\n--XyZ--\r\n`,
+      `${rawForm([[`${DISPOSITION}name="a"`, '1']])}${FIELD[0]}\r\n\r\n${EXPLOIT}\r\n--XyZ--\r\n`,
     ],
     ['spaces after the closing mark', rawForm([[`${DISPOSITION}name="a"`, '1']]) + ' '.repeat(200)],
     ['half a closing mark', `--XyZ\r\n${DISPOSITION}name="a"\r\n\r\n1\r\n--XyZ-\r\n`],
-    ['no closing mark', `--XyZ\r\n${ACTION[0]}\r\n\r\n${EXPLOIT}`],
-    ['header without an end', `--XyZ\r\n${ACTION[0]}`],
+    ['no closing mark', `--XyZ\r\n${FIELD[0]}\r\n\r\n${EXPLOIT}`],
+    ['header without an end', `--XyZ\r\n${FIELD[0]}`],
   ])('%s', async (_, raw) => {
-    await expectStop('form-format', AJAX, { raw, type: TYPE, headers: CUSTOMER });
+    await expectStop('form-format', '/', { raw, type: TYPE, headers: CUSTOMER });
   });
 
   it.each([
@@ -110,6 +113,6 @@ describe('layouts that could hide something', () => {
     ['empty mark name', 'multipart/form-data; boundary=', ''],
     ['another word before the mark name', 'multipart/form-data; xboundaryx=XyZ; boundary=abc', 'XyZ'],
   ])('%s', async (_, type, mark) => {
-    await expectStop('form-format', AJAX, { raw: rawForm([ACTION], { mark }), type, headers: CUSTOMER });
+    await expectStop('form-format', '/', { raw: rawForm([FIELD], { mark }), type, headers: CUSTOMER });
   });
 });

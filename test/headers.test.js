@@ -1,6 +1,6 @@
 /** Cookies and other headers, which every page view carries */
 import { describe, expect, it } from 'vitest';
-import { AJAX, CUSTOMER, SESSION, STORE, expectPass, expectStop, wordpress } from './support/store.js';
+import { CUSTOMER, SESSION, STORE, expectPass, expectStop, send, wordpress } from './support/store.js';
 
 const LOGIN_ATTACK =
   'wordpress_logged_in_1=' + encodeURIComponent('" AND (SELECT 1 FROM (SELECT(SLEEP(5)))A) AND "1"="1');
@@ -55,6 +55,34 @@ it('attack text in a header is also stopped for staff', async () => {
   await expectStop('header-attack', '/', { headers });
 });
 
+describe('a header that was searched before is not searched again', () => {
+  it('but an attack is stopped every time', async () => {
+    const attack = { headers: { ...PHONE, 'client-ip': "' or sleep(5)#" } };
+    for (let i = 0; i < 3; i++) {
+      await expectPass('/shop/', { headers: PHONE });
+      await expectStop('header-attack', '/shop/', attack);
+    }
+  });
+
+  it('and an attack next to it is still found, in another header and in a form', async () => {
+    await expectPass('/shop/', { headers: PHONE });
+    await expectStop('header-attack', '/shop/', { headers: { ...PHONE, referer: 'https://a.example/<script>' } });
+    await expectStop('script-injection', '/shop/', { form: { a: '<script>' }, headers: PHONE });
+  });
+
+  it('also when there were very many of them', async () => {
+    const many = Object.fromEntries(Array.from({ length: 1500 }, (_, i) => ['x-number-' + i, 'value ' + i]));
+    for (let i = 0; i < 3; i++) {
+      expect((await send('/shop/', { headers: many })).rule).toBe('passed');
+      await expectStop('header-attack', '/shop/', { headers: { 'x-number-1': '<script>' } });
+    }
+  });
+
+  it('and the parts of two headers make no attack together', async () => {
+    await expectPass('/shop/', { headers: { 'x-first': 'union', 'x-second': 'select' } });
+  });
+});
+
 describe('real browsers', () => {
   it.each([
     ['Google', 'https://www.google.com/'],
@@ -66,6 +94,6 @@ describe('real browsers', () => {
   });
 
   it('may show a local page of an app', async () => {
-    await expectPass(AJAX, { form: { a: '1' }, headers: { ...PHONE, origin: 'file://' } });
+    await expectPass('/', { form: { a: '1' }, headers: { ...PHONE, origin: 'file://' } });
   });
 });

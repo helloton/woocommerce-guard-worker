@@ -45,9 +45,9 @@ describe('finding the settings of a store', () => {
   it('only records for a store without settings', async () => {
     const env = {};
     await expectPass(AJAX, { form: { action: 'fusion_get_widget_markup', note: '<script>' }, env });
-    await expectPass(AJAX, { files: [['f', new Uint8Array(12 * 1048576), 'a.jpg']], env });
+    await expectPass('/', { files: [['f', new Uint8Array(12 * 1048576), 'a.jpg']], env });
     expect(log.warnings).toMatchObject([
-      { guard: 'would-block', rule: 'plugin-exploit' },
+      { guard: 'would-block', rule: 'unused-action' },
       { guard: 'would-block', rule: 'too-large' },
     ]);
   });
@@ -83,7 +83,7 @@ describe('changing rules', () => {
   });
 
   it('changes a message', async () => {
-    const { text } = await send(AJAX, { files: [['f', 'x', 'a.php']], env: { SITES } });
+    const { text } = await send('/', { files: [['f', 'x', 'a.php']], env: { SITES } });
     expect(text).toContain('Only photos please.');
   });
 
