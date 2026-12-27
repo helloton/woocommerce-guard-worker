@@ -99,13 +99,37 @@ Set this up in the zone of a store before the Worker:
    any(url_decode(http.request.uri.args.names[*], "r")[*] contains "<")
    ```
 
-5. **A check for logins, forms and visitors from abroad**, with the action Managed Challenge.
+5. **A check for logins and visitors from abroad**, with the action Managed Challenge.
+
+   Leave out the forms that a page sends in the background, such as `/wp-json/contact-form-7/`. Nobody can solve a
+   challenge there, and a solved one counts only for the time in the setting **Challenge passage**. A visitor who came an
+   hour ago could still read every page, but not send the form. The interstitial of Precursor already stops everyone
+   without a clearance, also for these forms.
 
 Rules 3 and 4 use functions and the port, so they open only in the expression editor. Try a new pattern on names of ads
 and on real searches first: `*union*select*` would also stop an ad named "Reunion, selected bags".
 
 The one **rate limit** of the Free plan can look at the path, but not at the query. Use it for the pages with logins,
 orders and forms. The Worker counts what only the query or a form shows, such as payment results at `?wc-api=`.
+
+## A site without WooCommerce
+
+Its visitors have no account, and usually no page sends a background request. So the firewall can close more:
+
+```text
+(http.request.uri.path in {"/wp-admin/admin-ajax.php" "/wp-admin/admin-post.php"} and
+ not http.cookie contains "wordpress_logged_in_") or
+((starts_with(http.request.uri.path, "/wp-admin") or http.request.uri.path eq "/wp-login.php") and
+ not ip.src.country in {"XX" "YY"})
+```
+
+- Look for `admin-ajax.php` in the pages and scripts of the site first. Some themes load more posts with it.
+- The rate limit has room for the contact form, because there is no checkout.
+- Leave pictures and documents open for visitors from abroad when other sites link to them, for example to the reports of a
+  listed company.
+- Do not write the list of allowed forms here. After a challenge, a page can arrive with the method `POST`, and only the
+  Worker can lead such a visitor back to the page. This is the setting
+  [`visitorForms`](configuration.md#a-site-without-woocommerce).
 
 ## Exceptions to the browser check
 
@@ -140,7 +164,7 @@ The quota starts again at 00:00 UTC. Until then, routes with **Fail open** send 
 | ----------------------------------------------------- | -------------------------------------------------------- |
 | All firewall rules, rate limit and browser check      | Checks of what is inside forms, JSON and uploads         |
 | Attack text in the address, cookies and other headers | Order rules, such as quantity, session and security code |
-| REST API closed for visitors without a login          | Background requests that no visitor uses                 |
+| REST API closed for visitors without a login          | Background requests and forms that no visitor uses       |
 | Uploaded files with PHP cannot run (rule 3)           | Limits per minute for orders, logins and other forms     |
 
 A shop keeps selling, and an attacker still has to pass the browser check first. For an estimate, open **Analytics** of

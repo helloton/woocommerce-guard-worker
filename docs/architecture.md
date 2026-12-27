@@ -47,11 +47,16 @@ can be faked, so the Worker asks WordPress, and only when a rule matches or a re
 is an answer too, so staff who work there cause no questions. A yes is remembered for an hour under a fingerprint of the
 login, never the login itself. WordPress still checks the login of every request.
 
+What shows a member of staff depends on the site. WooCommerce keeps customers out of wp-admin, so there an open page is
+enough. On a site without it, every member has a profile and a start page in wp-admin. There the Worker asks for the list
+of posts, which opens only for people who may write.
+
 Staff who follow a link from a mail or another site are treated like everyone else, because the link may carry an attack
 that uses their login. Only the login itself still counts, so a bookmark of a page in wp-admin opens as usual.
 
 **Open only what visitors use.** A list of known holes is always too short. The pages of a store use only a few of the
-many doors that WordPress and its plugins open. The Worker keeps a list of these few, and the others are for staff.
+many doors that WordPress and its plugins open. The Worker keeps a list of these few, and the others are for staff. A site
+with few forms can name them as well. Then a form that no page has never reaches WordPress.
 
 **Never lose a payment.** In results from a payment gateway, HTML is only recorded. A result with a doubtful sender is
 checked with a question to WooCommerce, and without an answer it passes. The work goes on when the gateway hangs up

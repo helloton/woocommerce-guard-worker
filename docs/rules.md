@@ -18,6 +18,7 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | `unused-api`            | Parts of the REST API that no visitor needs                                       | no    |
 | `admin-page`            | Names of pages of wp-admin, sent to a page of the store                           | no    |
 | `login-first`           | Commands for wp-admin without a login of staff. Leads to the login page           | no    |
+| `unused-form`           | Forms that the site does not have, when it names its forms. Leads to the page     | no    |
 | `staff-role`            | Forms that ask for a staff role                                                   | no    |
 | `payment-result-misuse` | Logins, carts and orders sent through the address of payment results              | no    |
 | `payment-rate`          | More than 30 payment results of 2C2P per minute from one address                  | no    |
@@ -49,6 +50,11 @@ records, because a gateway may send back the name of a product with HTML, and a 
 `unused-action` and `unused-api` stop holes that nobody knows yet, and many known ones that need no rule of their own.
 The list of what visitors use is in [`visitors.js`](../src/config/visitors.js), and a store
 [can add more](configuration.md#open-more-for-visitors).
+
+`unused-form` has an effect only for sites that name their forms in
+[`visitorForms`](configuration.md#a-site-without-woocommerce). It sends the visitor to the same page again instead of
+showing an error, because a page can arrive as a form too: after a challenge, Cloudflare may send the first visit on with
+the method `POST`.
 
 `login-first` closes wp-admin before WordPress does. WordPress loads every plugin before it asks for a login, and some
 plugins already do what the address says. Visitors go to the login page, the same as in WordPress. So an entry in the

@@ -25,6 +25,7 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 | Setting          | Default  | Meaning                                                                         |
 | ---------------- | -------- | ------------------------------------------------------------------------------- |
 | `mode`           | `"log"`  | `"block"`, `"log"` (record only) or `"off"`                                     |
+| `shop`           | `true`   | `false` for a [site without WooCommerce](#a-site-without-woocommerce)           |
 | `staffCountries` | `["TH"]` | Countries where store staff use wp-admin                                        |
 | `serverIPs`      | `[]`     | Addresses of the web server. Its own requests, such as WP-Cron, are not checked |
 | `maxQuantity`    | `999`    | Largest quantity per product                                                    |
@@ -34,6 +35,7 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 | `uploadTypes`    | `null`   | Accepted file extensions, or `null` for everything that cannot run              |
 | `visitorActions` | `[]`     | More background requests that visitors use                                      |
 | `visitorApis`    | `[]`     | More parts of the REST API that visitors use                                    |
+| `visitorForms`   | `null`   | The forms on the pages of the site, or `null` for any form                      |
 | `rules`          | `{}`     | Changes to rules by name                                                        |
 | `extraRules`     | `[]`     | More rules                                                                      |
 | `allow`          | `[]`     | Requests that are never stopped                                                 |
@@ -91,6 +93,36 @@ names in its settings:
 
 WooCommerce always asks for the key in `wc/v3/`. The same parts also need an exception in the
 [firewall](firewall.md#what-the-firewall-must-stop). Do not add `wp/v2/*`, because it lists the names of accounts.
+
+## A site without WooCommerce
+
+The same Worker protects a blog or the site of a company. Four settings make it fit:
+
+```json
+{
+  "example.org": {
+    "mode": "block",
+    "shop": false,
+    "visitorForms": ["_wpcf7"],
+    "uploadTypes": [],
+    "crawlRules": ["Content-Signal: search=yes, ai-input=yes, ai-train=no"]
+  }
+}
+```
+
+- **`shop: false`** changes how the Worker recognises staff. WooCommerce keeps customers out of wp-admin. Without it,
+  every member can open the own profile there, so only people who may write posts count as staff.
+- **`visitorForms`** names the forms on the pages, each by a field that it always has: `_wpcf7` for Contact Form 7,
+  `wpforms` for WPForms. A name may contain `*`. All other forms from visitors never reach WordPress, for example a command
+  for a plugin, a comment or a trackback. The visitor sees the page again. Logins, background requests and the REST API
+  have rules of their own and need no name here.
+- **`uploadTypes: []`** accepts no file, when no form asks for one.
+- **`crawlRules`** needs no lines about filters and carts.
+
+After a new form is added to the site, add one of its fields too. Until then the form does nothing, and the
+[log](operations.md#read-the-log) shows the rule `unused-form` with the name of its first field.
+
+A shop can use `visitorForms` as well, but it has many forms: cart, checkout, account, coupons, reviews and more.
 
 ## Add a store
 

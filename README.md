@@ -12,7 +12,7 @@ The Cloudflare WAF sees addresses and headers. This Worker also reads what is in
 | Kind              | Examples                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------- |
 | Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Post SMTP and others                |
-| Unknown holes     | Every background request and part of the REST API that the pages of a store do not use  |
+| Unknown holes     | Every background request and part of the REST API that the pages of a site do not use   |
 | Permission tricks | REST API through a form, pages of wp-admin on the store, sign-up as administrator       |
 | Forged payments   | Results of 2C2P that would cancel an order or show its secret key                       |
 | Attack text       | Script and SQL injection, path traversal, PHP code, serialized objects, also in headers |
@@ -21,6 +21,9 @@ The Cloudflare WAF sees addresses and headers. This Worker also reads what is in
 | Floods            | Too many orders or forms per minute from one visitor                                    |
 
 It also keeps crawlers away from endless filter pages, which saves quota and work for the web server.
+
+A site without WooCommerce, such as a blog or the site of a company, is protected the same way. It can also name its
+forms, so that no other form reaches WordPress.
 
 Customers, search engines, payment gateways and store staff are not affected. When the Worker fails or the daily quota
 runs out, requests go straight to the store.
