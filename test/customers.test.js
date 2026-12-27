@@ -1,7 +1,7 @@
 /** Real customers and search engines must never be stopped, and nothing they send may change */
 import { describe, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
-import { AJAX, CUSTOMER, STORE, THAI_NAME, expectPass } from './support/store.js';
+import { AJAX, CUSTOMER, FEEDBACK, POST, STORE, THAI_NAME, expectPass } from './support/store.js';
 
 const CHECKOUT = {
   billing_first_name: THAI_NAME,
@@ -33,7 +33,7 @@ const CONTACT = [
 const SLIP = [
   ['seed_confirm_nonce', 'x'],
   ['_wp_http_referer', '/confirm-payment/'],
-  ['action', 'seed_confirm'],
+  ['action', 'seed_confirm_form_submit'],
   ['seed-confirm-name', THAI_NAME],
   ['seed-confirm-amount', '4,990.00'],
   ['seed-confirm-optional-information', 'paid (KBank)'],
@@ -57,7 +57,7 @@ describe('page views', () => {
     ],
     ['static file', '/favicon.ico'],
     ['static file with version', '/wp-includes/js/jquery/jquery.min.js?ver=3.6.0'],
-    ['REST API start page', '/wp-json/'],
+    ['page of a long text', '/blog/bag-care/?page=2'],
     ['posts of an author by name', '/blog/?author=ann'],
     ['address with a space', '/product/bag%20one/'],
   ])('%s', async (_, path) => {
@@ -245,12 +245,8 @@ describe('accounts and forms', () => {
       AJAX,
       { form: { action: 'sbi_load_more_clicked', offset: '12', atts: '{"num":"12","cols":"6"}' }, headers: CUSTOMER },
     ],
-    ['contact form', '/wp-json/contact-form-7/v1/contact-forms/5/feedback', { files: CONTACT, headers: CUSTOMER }],
-    [
-      'payment slip form without a file',
-      '/wp-admin/admin-post.php',
-      { files: [...SLIP, ['slip', '', '']], headers: CUSTOMER },
-    ],
+    ['contact form', FEEDBACK, { files: CONTACT, headers: CUSTOMER }],
+    ['payment slip form without a file', POST, { files: [...SLIP, ['slip', '', '']], headers: CUSTOMER }],
     [
       'payment slip as PDF',
       AJAX,
@@ -264,7 +260,7 @@ describe('accounts and forms', () => {
     ],
     [
       'payment slip of 5 MB',
-      '/wp-admin/admin-post.php',
+      POST,
       { files: [...SLIP, ['slip', randomBytes(5 * 1048576), 'slip 1.JPG']], headers: CUSTOMER },
     ],
     [
@@ -272,15 +268,15 @@ describe('accounts and forms', () => {
       '/',
       { raw: 'visible for 12 seconds', type: 'text/plain;charset=UTF-8', headers: CUSTOMER },
     ],
-    ['form with Thai field names', AJAX, { form: { [THAI_NAME]: THAI_NAME }, headers: CUSTOMER }],
-    ['form with a name that starts like JSON', AJAX, { form: '[0]=a&{b}=c', headers: CUSTOMER }],
+    ['form with Thai field names', '/', { form: { [THAI_NAME]: THAI_NAME }, headers: CUSTOMER }],
+    ['form with a name that starts like JSON', '/', { form: '[0]=a&{b}=c', headers: CUSTOMER }],
     [
       'photo with a Thai name and signs',
-      AJAX,
+      '/',
       { files: [['slip', 'x', `${THAI_NAME} (1) %22A&B%22 #2.JPG`]], headers: CUSTOMER },
     ],
-    ['form without content', AJAX, { form: '', headers: CUSTOMER }],
-    ['request without content', AJAX, { method: 'POST', headers: CUSTOMER }],
+    ['form without content', '/', { form: '', headers: CUSTOMER }],
+    ['request without content', '/', { method: 'POST', headers: CUSTOMER }],
   ])('%s', async (_, path, options) => {
     await expectPass(path, options);
   });

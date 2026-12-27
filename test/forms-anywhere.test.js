@@ -3,7 +3,7 @@
  * A rule that knows only the usual address could be avoided by sending the same form to another one.
  */
 import { describe, it } from 'vitest';
-import { AJAX, CUSTOMER, expectPass, expectStop } from './support/store.js';
+import { ACTION, AJAX, CUSTOMER, FEEDBACK, expectPass, expectStop, newIp } from './support/store.js';
 
 const CART = { product_id: '1', quantity: '1', 'add-to-cart': '1' };
 const LOGIN = { username: 'ann', password: 'secret', login: 'Log in' };
@@ -59,7 +59,7 @@ const LIMITS = [
       ['login on a page by number', '/?page_id=12', { form: LOGIN }],
       ['login with an upload form', '/', { files: Object.entries(LOGIN) }],
       ['login of WordPress', '/wp-login.php', { form: { log: 'ann', pwd: 'secret' } }],
-      ['login with a plugin', AJAX, { form: { action: 'ajax_login', user: 'ann', user_pass: 'secret' } }],
+      ['login with a plugin', AJAX, { form: { action: ACTION, user: 'ann', user_pass: 'secret' } }],
       ['sign-up', '/my-account/', { form: SIGN_UP }],
       ['sign-up on another page', '/cart/', { form: SIGN_UP }],
       ['lost password', '/my-account/lost-password/', { form: LOST_PASSWORD }],
@@ -76,7 +76,7 @@ const LIMITS = [
         '/cart/',
         { form: { coupon_code: 'A', apply_coupon: 'Apply coupon', 'cart[a][qty]': '1' } },
       ],
-      ['contact form in the background', '/wp-json/contact-form-7/v1/contact-forms/5/feedback', { form: { a: '1' } }],
+      ['contact form in the background', FEEDBACK, { form: { a: '1' } }],
       ['contact form on its page', '/contact/', { form: { _wpcf7: '5', 'your-email': 'a@b.com' } }],
       ['contact form on another page', '/robots.txt', { form: { _wpcf7: '5', 'your-email': 'a@b.com' } }],
       ['form of another plugin on its page', '/contact/', { form: { 'wpforms[id]': '7' } }],
@@ -104,24 +104,24 @@ describe('all ways to send a form share one limit', () => {
   it.each(LIMITS)('%s', async (rule, limit, ways) => {
     // Start with each way in turn, so that each of them is once the one above the limit
     for (const [start, [, path, options]] of ways.entries()) {
-      const visitor = { headers: CUSTOMER, ip: `198.51.100.${start}` };
+      const visitor = { headers: CUSTOMER, ip: newIp() };
       for (let i = 1; i <= limit; i++) {
         const [, otherPath, otherOptions] = ways[(start + i) % ways.length];
         await expectPass(otherPath, { ...otherOptions, ...visitor });
       }
       await expectStop(rule, path, { ...options, ...visitor });
-      await expectPass(path, { ...options, ...visitor, ip: '203.0.113.' + start });
+      await expectPass(path, { ...options, ...visitor, ip: newIp() });
     }
   });
 
   it('does not count what only looks similar', async () => {
-    const visitor = { headers: CUSTOMER, ip: '198.51.100.200' };
+    const visitor = { headers: CUSTOMER, ip: newIp() };
     const cart = { coupon_code: '', update_cart: 'Update cart', 'cart[a][qty]': '2' };
     for (let i = 0; i < 25; i++) {
       await expectPass('/cart/', { form: cart, ...visitor });
       await expectPass('/product/bag/', { form: CART, ...visitor });
       await expectPass('/order-tracking/?orderid=2', visitor);
-      await expectPass(AJAX, { form: { action: 'newsletter', email: 'a@b.com', login: '' }, ...visitor });
+      await expectPass(AJAX, { form: { action: ACTION, email: 'a@b.com', login: '' }, ...visitor });
     }
   });
 });

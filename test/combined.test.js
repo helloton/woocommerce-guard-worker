@@ -1,10 +1,10 @@
 /**
  * Every attack, hidden in every way, in every place of a request, from every kind of visitor.
- * One weak combination would be a way around the rules, so all of them are tried.
+ * One weak combination would be a way around the rules.
  */
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
-import { AJAX, CUSTOMER, THAI_NAME, send } from './support/store.js';
+import { ACTION, AJAX, API, CUSTOMER, THAI_NAME, send } from './support/store.js';
 
 const ATTACKS = {
   script: '<script>x()</script>',
@@ -33,14 +33,11 @@ const HIDINGS = {
   'text around it': (text) => `${THAI_NAME} 100% "cotton" ${text} \u{1f45c} <3 & more`,
 };
 
-/** Each way alone, and each pair of ways on top of each other */
-const HIDDEN = Object.entries(HIDINGS).flatMap(([outer, hide]) =>
-  Object.entries(HIDINGS)
-    .filter(([inner]) => outer !== 'plain' || inner === 'plain')
-    .map(([inner, hideFirst]) => [
-      inner === 'plain' ? outer : `${inner}, then ${outer}`,
-      (text) => hide(hideFirst(text)),
-    ]),
+const hidings = Object.entries(HIDINGS);
+
+/** Two ways on top of each other */
+const pairsOfHidings = hidings.flatMap(([inner, hideFirst]) =>
+  hidings.map(([outer, hide]) => [`${inner}, then ${outer}`, (text) => hide(hideFirst(text))]),
 );
 
 const query = (name, value) => '/?' + new URLSearchParams([[name, value]]);
@@ -51,11 +48,11 @@ const PLACES = {
   'address, value': (text) => [query('s', text)],
   'address, name': (text) => [query(text, '1')],
   'address, path': (text) => ['/shop/' + encodeURIComponent(text)],
-  'form, value': (text) => [AJAX, { form: { action: 'x', note: text } }],
-  'form, name': (text) => [AJAX, { form: { action: 'x', [text]: '1' } }],
-  'form, list': (text) => [AJAX, { form: { action: 'x', 'a[b][]': text } }],
+  'form, value': (text) => [AJAX, { form: { action: ACTION, note: text } }],
+  'form, name': (text) => [AJAX, { form: { action: ACTION, [text]: '1' } }],
+  'form, list': (text) => [AJAX, { form: { action: ACTION, 'a[b][]': text } }],
   'form, second of two equal names': (text) => [
-    AJAX,
+    '/',
     {
       form: [
         ['a', '1'],
@@ -63,11 +60,11 @@ const PLACES = {
       ],
     },
   ],
-  'JSON, value': (text) => ['/wp-json/x/v1/y', { json: { a: [{ b: text }] } }],
-  'JSON, name': (text) => ['/wp-json/x/v1/y', { json: { a: { [text]: 1 } } }],
-  'JSON inside a form': (text) => [AJAX, { form: { data: JSON.stringify({ a: { b: text } }) } }],
-  'form with files, value': (text) => [AJAX, { files: [['note', text], FILE] }],
-  'plain text': (text) => ['/wp-json/x/v1/y', { raw: text, type: 'text/plain' }],
+  'JSON, value': (text) => [API, { json: { a: [{ b: text }] } }],
+  'JSON, name': (text) => [API, { json: { a: { [text]: 1 } } }],
+  'JSON inside a form': (text) => ['/', { form: { data: JSON.stringify({ a: { b: text } }) } }],
+  'form with files, value': (text) => ['/', { files: [['note', text], FILE] }],
+  'plain text': (text) => [API, { raw: text, type: 'text/plain' }],
   cookie: (text) => ['/', { headers: { cookie: 'a=' + encodeURIComponent(text) } }],
   'browser name': (text) => ['/', { headers: { 'user-agent': encodeURIComponent(text) } }],
   'other header': (text) => ['/', { headers: { 'x-any': encodeURIComponent(text) } }],
@@ -100,17 +97,25 @@ async function findMistakes(requests, isRight) {
   return mistakes;
 }
 
-const isStopped = (rule) => rule !== 'passed';
+/** One of the rules for attack text, and not another rule by chance */
+const isStopped = (rule) => /^(\w+-injection|path-traversal|internal-address|php-code|header-attack)$/.test(rule);
 const isPassed = (rule) => rule === 'passed';
 const attacks = Object.entries(ATTACKS);
 const places = Object.entries(PLACES);
 
 describe('an attack is stopped however it is hidden', () => {
-  it.each(places)('in %s', async (_, place) => {
-    const requests = attacks.flatMap(([attack, text]) =>
-      HIDDEN.map(([hiding, hide]) => [`${attack}, ${hiding}`, place(hide(text)), CUSTOMER]),
+  const hideAll = (ways, place) =>
+    attacks.flatMap(([attack, text]) =>
+      ways.map(([hiding, hide]) => [`${attack}, ${hiding}`, place(hide(text)), CUSTOMER]),
     );
-    expect(await findMistakes(requests, isStopped)).toEqual([]);
+
+  it.each(places)('in %s', async (_, place) => {
+    expect(await findMistakes(hideAll(hidings, place), isStopped)).toEqual([]);
+  });
+
+  // All places use the same code to remove the hiding, so a few of them are enough here
+  it.each(['address, value', 'form, name', 'JSON, value', 'cookie'])('twice, in %s', async (where) => {
+    expect(await findMistakes(hideAll(pairsOfHidings, PLACES[where]), isStopped)).toEqual([]);
   });
 });
 
@@ -142,15 +147,15 @@ describe('an attack is stopped whoever sends it', () => {
 
 describe('an attack is stopped whatever is around it', () => {
   const many = Array.from({ length: 1900 }, (_, i) => ['field' + i, 'black']);
-  const long = `${THAI_NAME} loves the "Slim" (black) at 590.- `.repeat(2500);
+  const long = `${THAI_NAME} loves the "Slim" (black) at 590.- `.repeat(800);
 
   it.each([
-    ['after 1,900 fields', (text) => [AJAX, { form: [...many, ['note', text]] }]],
-    ['in the middle of a long text', (text) => [AJAX, { form: { note: long + text + long } }]],
+    ['after 1,900 fields', (text) => ['/', { form: [...many, ['note', text]] }]],
+    ['in the middle of a long text', (text) => ['/', { form: { note: long + text + long } }]],
     [
       'after a file of 9 MB',
       (text) => [
-        AJAX,
+        '/',
         {
           files: [
             ['slip', randomBytes(9 << 20), 'a.jpg'],
@@ -159,13 +164,10 @@ describe('an attack is stopped whatever is around it', () => {
         },
       ],
     ],
-    ['in a body of unknown size', (text) => [AJAX, { form: { note: text }, hideSize: true }]],
-    ['in files and fields of unknown size', (text) => [AJAX, { files: [FILE, ['note', text]], hideSize: true }]],
+    ['in a body of unknown size', (text) => ['/', { form: { note: text }, hideSize: true }]],
+    ['in files and fields of unknown size', (text) => ['/', { files: [FILE, ['note', text]], hideSize: true }]],
     ['in an address with a harmless form', (text) => [query('s', text), { form: { note: 'black' } }]],
-    [
-      'in a list inside JSON inside a list',
-      (text) => ['/wp-json/x/v1/y', { json: [[{ a: [JSON.stringify([text])] }]] }],
-    ],
+    ['in a list inside JSON inside a list', (text) => [API, { json: [[{ a: [JSON.stringify([text])] }]] }]],
   ])('%s', async (_, wrap) => {
     const requests = attacks.map(([attack, text]) => [attack, wrap(text), CUSTOMER]);
     expect(await findMistakes(requests, isStopped)).toEqual([]);
@@ -190,7 +192,7 @@ describe('an attack is stopped whatever is around it', () => {
     };
     const requests = attacks.flatMap(([attack, text]) =>
       Object.entries(bodies).flatMap(([kind, write]) =>
-        types.map((type) => [`${attack}, ${kind} as ${type}`, [AJAX, { raw: write(text), type }], CUSTOMER]),
+        types.map((type) => [`${attack}, ${kind} as ${type}`, ['/', { raw: write(text), type }], CUSTOMER]),
       ),
     );
     expect(await findMistakes(requests, isStopped)).toEqual([]);

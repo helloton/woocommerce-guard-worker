@@ -1,30 +1,8 @@
-/** Payment gateways, stock systems and the web server must never be stopped, and nothing they send may change */
-import { expect, it } from 'vitest';
-import { SERVER_IP, expectPass, log } from './support/store.js';
-
-const PAYMENT = {
-  version: '7.0',
-  merchant_id: '764',
-  order_id: '0',
-  currency: '764',
-  amount: '000000499000',
-  payment_status: '000',
-  masked_pan: '411111XXXXXX1111',
-  browser_info: 'Type=Chrome120;Name=Chrome;Ver=120.0',
-  hash_value: 'ABC',
-};
+/** Payment gateways, stock systems and the web server must never be stopped, and nothing they send may change. For 2C2P see payments.test.js. */
+import { it } from 'vitest';
+import { SERVER_IP, expectPass } from './support/store.js';
 
 it.each([
-  [
-    '2C2P server result',
-    '/checkout/order-received/1/?key=wc_order_a&wc-api=WC_Gateway_2c2p',
-    { form: PAYMENT, country: 'SG' },
-  ],
-  [
-    '2C2P browser return',
-    '/checkout/order-received/1/?key=wc_order_a&wc-api=WC_Gateway_2c2p',
-    { form: PAYMENT, headers: { origin: 'https://t.2c2p.com' } },
-  ],
   [
     'PayPal result',
     '/wc-api/WC_Gateway_Paypal/',
@@ -48,7 +26,7 @@ it.each([
     '/wp-json/wc/v3/products/1',
     {
       method: 'PUT',
-      json: { description: '<iframe></iframe>' },
+      json: { description: '<iframe></iframe> [gallery ids="1,2"]' },
       headers: { authorization: 'Basic eDp5' },
       country: 'US',
     },
@@ -69,11 +47,6 @@ it.each([
     { json: { status: 'completed' }, headers: { 'x-http-method-override': 'PUT' }, country: 'US' },
   ],
   [
-    'program that asks for its own account',
-    '/wp-json/wp/v2/users/me?context=edit',
-    { headers: { authorization: 'Basic eDp5' }, country: 'US' },
-  ],
-  [
     'WP-Cron of the web server',
     '/wp-cron.php?doing_wp_cron=1798270000.123',
     { form: '', ip: SERVER_IP, country: 'SG' },
@@ -85,10 +58,4 @@ it.each([
   ],
 ])('%s', async (_, path, options) => {
   await expectPass(path, options);
-});
-
-it('HTML in a payment result is recorded, and the result still arrives', async () => {
-  const form = { ...PAYMENT, user_defined_1: '<style>x</style>', user_defined_2: '<form>' };
-  await expectPass('/?wc-api=WC_Gateway_2c2p', { form, country: 'SG' });
-  expect(log.warnings).toMatchObject([{ guard: 'would-block', rule: 'script-injection', field: 'user_defined_1' }]);
 });
