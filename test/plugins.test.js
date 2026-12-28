@@ -20,6 +20,7 @@ const LOGIN = 'Basic ' + btoa('a:b');
 const SCRIPT = { 'sgpb-is-preview': '0', 'sgpb-WillOpen': 'alert(1)' };
 const INSTAGRAM = 'awb_instagram_get_data';
 const HEARTBEAT = 'data[wpo-heartbeat-1][updraft_smush_ajax][subaction]';
+const CONTACT = ['_wpcf7', '5'];
 const RUN_ACTION = btoa('{"link_target":{"data":"action_hook","action_name":"wp_scheduled_delete"}}');
 
 describe('a known hole', () => {
@@ -36,6 +37,10 @@ describe('a known hole', () => {
     ['the same through the address of payment results', RESULT, { form: SCRIPT }],
     ['the same on the domain without www', '/', { form: SCRIPT, host: STORE.replace('www.', '') }],
     ['CFDB7, deletion of a file', FEEDBACK, { files: Object.entries({ 'your-name': 'x', attackcfdb7_file: 'x' }) }],
+    ['CFDB7, name that ends a text of the database', FEEDBACK, { files: [CONTACT, ["x',form_value=1#", 'a']] }],
+    ['the same in the key of a list', FEEDBACK, { files: [CONTACT, ["your-name[x']", 'a']] }],
+    ['the same in an entry of a list', FEEDBACK, { files: [CONTACT, ['your-name[]', "x'"], ['your-name[]', ',1#']] }],
+    ['the same with a word behind it', '/', { form: { _wpcf7: '5', 'your-name[]': "x'or 1" } }],
     ['All-In-One Security, unsigned command', '/', { form: { udrpc_message: 'x', format: '1', key_name: 'x' } }],
     ['Popup Builder, popup that is not public', '/?sg_popup_preview_id=5', {}],
     ['W3 Total Cache, file of the server', '/?f_array%5B%5D=wp-content/debug.txt', {}],
@@ -52,6 +57,25 @@ describe('a known hole', () => {
   it('WordPress: customers can ask whether their login has ended', async () => {
     const form = { action: 'heartbeat', 'data[wp-auth-check]': 'true', interval: '60', _nonce: 'x' };
     await expectPass(AJAX, { form, headers: MEMBER });
+  });
+
+  it('CFDB7: customers can write as they like, and choose from a list', async () => {
+    const files = [
+      CONTACT,
+      ['your-message', "It's 'nice'"],
+      ['kind[]', "Men's"],
+      ['kind[]', 'Bags 12"'],
+      ["it's", '1'],
+    ];
+    await expectPass(FEEDBACK, { files: files.slice(0, 4), headers: CUSTOMER });
+    await expectPass('/', { files: files.slice(1), headers: CUSTOMER });
+  });
+
+  it('Nextend Social Login: another site cannot take a social login away from an account', async () => {
+    const UNLINK = '/wp-login.php?loginSocial=google&action=unlink';
+    await expectStop('plugin-exploit', UNLINK, { headers: { referer: 'https://evil.example/' } });
+    await expectStop('plugin-exploit', UNLINK);
+    await expectPass(UNLINK, { headers: MEMBER });
   });
 
   it('WPCode: staff can open the login page after a mistake in a snippet', async () => {

@@ -57,6 +57,7 @@ describe('personal data', () => {
     ['HTML in a company name', { billing_company: '<b>x' }],
     ['extra mail header', { billing_email: 'a@b.com\r\nBcc: c@d.com' }],
     ['name of 201 letters', { billing_first_name: 'x'.repeat(201) }],
+    ['HTML in the note', { order_comments: 'open <a href="https://evil.example/">this</a>' }],
   ])('%s', async (_, changes) => {
     await expectStop('order-field', CHECKOUT, order(changes));
   });
