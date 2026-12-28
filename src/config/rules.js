@@ -5,24 +5,22 @@
  * Every condition in a match must be true. In a list of matches, one is enough.
  * Conditions, values and options are described in docs/rules.md.
  */
+import { hasCommand, withoutCommand } from '../checks/admin-link.js';
 import { ATTACKS, HARMLESS_HEADERS, isAttack } from '../checks/attack.js';
 import { isResultOfOrder } from '../checks/payment.js';
 import { findLoginPage, hasStaffLogin } from '../checks/staff.js';
 import { isUnusedAction, isUnusedApi, isUnusedForm } from '../checks/unused.js';
-import { RESULT_2C2P } from './traffic.js';
+import { LOGIN_PAGE, RESULT_2C2P, STAFF_FILES } from './traffic.js';
 import { FORM_ACTIONS } from './visitors.js';
 
 const BACKGROUND = ['*/admin-ajax.php*', '*/admin-post.php*'];
 const REST_API = ['*/wp-json', '*/wp-json/*'];
-/** Files of wp-admin that ask for a login. The others are for background requests, the login page and updates. */
-const STAFF_FILES =
-  /^\/+wp-admin\/+(?!(admin-(ajax|post)|load-(styles|scripts)|install|setup-config|upgrade)\.php)[^.]*(\.php|$)/i;
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const USER_NAMES = ['email', 'log', 'login', 'user', 'user_login', 'username'];
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
 const PAGE_FORMS = ['_mc4wp_form_id', '_wpcf7', 'et_pb_contactform_submit*', 'frm_action', 'gform_submit', 'wpforms'];
 const POPUP_SETTINGS =
-  /^sgpb-(is-preview|type|target|events|conditions|css-editor|html|(should|will|did)(open|close))/i;
+  /^(sg_popup_preview_id$|sgpb-(is-preview|type|target|events|conditions|css-editor|html|(should|will|did)(open|close)))/i;
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
@@ -45,7 +43,7 @@ export const RULES = [
   { name: 'too-many-fields', match: { problem: 'too-many-fields' } },
   {
     name: 'form-format',
-    match: [{ problem: 'form-format' }, { field: { 'wc-ajax': /[^\w-]/ } }],
+    match: [{ problem: 'form-format' }, { deepNames: true }, { field: { 'wc-ajax': /[^\w-]/ } }],
   },
   {
     name: 'plugin-exploit', // holes that are open on every page. The others are behind unused-action and unused-api.
@@ -55,8 +53,12 @@ export const RULES = [
       { field: { '*cfdb7_file*': '*' } }, // Contact Form CFDB7: CVE-2026-107652
       { field: [[POPUP_SETTINGS, '*']] }, // Popup Builder: CVE-2023-6000
       { field: { page: 'postman_*', log_id: '*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
+      { field: { f_array: '*' } }, // W3 Total Cache shows files of the server: CVE-2026-9282
+      // WP-Optimize takes commands from a sign of life. A page only asks whether the login has ended: CVE-2026-2712
+      { field: { action: 'heartbeat' }, body: [[/^data\[(?!wp-auth-check\])/i, '*']] },
       { path: BACKGROUND, header: { authorization: 'basic *' } }, // All-in-One WP Migration: CVE-2026-89064
       { body: { udrpc_message: '*', format: { below: 2 } } }, // All-In-One Security: CVE-2026-96825
+      { body: { php_session_upload_progress: '*' } }, // PHP itself: CVE-2026-109619, CVE-2026-115560
     ],
   },
   { name: 'rest-route', match: { field: { rest_route: '*' } } }, // the REST API through a form or an encoded address
@@ -73,6 +75,17 @@ export const RULES = [
       { field: { page: /[a-z]/i }, path: BACKGROUND },
       { field: { option_page: '*' } },
     ],
+  },
+  {
+    name: 'admin-link',
+    appliesToStaff: true, // it is their login that such a link uses
+    match: {
+      method: ['GET', 'HEAD'],
+      path: [STAFF_FILES, LOGIN_PAGE],
+      header: { 'sec-fetch-site': ['cross-site', 'same-site', 'none'] },
+      test: hasCommand,
+    },
+    redirect: withoutCommand,
   },
   {
     name: 'login-first', // some plugins obey the address of these files before WordPress asks for a login: CVE-2024-12006

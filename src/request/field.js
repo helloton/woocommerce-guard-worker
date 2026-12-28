@@ -26,10 +26,13 @@ export class Field {
 }
 
 const NONE = [];
+/** PHP makes a list for each [ in a name. Many such names fill its memory with a small form: CVE-2026-109618 */
+const MOST_LEVELS = 10;
 
 /** The fields of an address or a form, with an index, because most rules ask only for a few names */
 export class FieldList {
   all = [];
+  hasDeepNames = false;
   #byName = new Map();
 
   /** @param {Iterable<[string, string]>} [pairs] name and value of each field */
@@ -50,6 +53,7 @@ export class FieldList {
   /** An attack can also hide in a name, so an unusual name is listed as one more value */
   checkName(rawName) {
     if (!/^[\w.:[\]-]*$/.test(rawName)) this.all.push(new Field('(name)', rawName));
+    if (rawName.split('[', MOST_LEVELS + 2).length > MOST_LEVELS + 1) this.hasDeepNames = true;
   }
 
   /** The fields with this name, with or without [keys] behind it. The name is in small letters. */

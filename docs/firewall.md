@@ -46,25 +46,34 @@ Set this up in the zone of a store before the Worker:
    (http.request.uri.path contains "/wp-json" and
     not http.request.uri.path contains "/wp-json/contact-form-7/" and
     not http.cookie contains "wordpress_logged_in_") or
-   (http.request.uri.path wildcard "*/readme.txt")
+   (http.request.uri.path wildcard "*/readme.txt") or
+   (http.request.uri.path contains "/trackback") or
+   (http.request.uri.path contains "/uploads/cfdb7_uploads/" and
+    not http.cookie contains "wordpress_logged_in_")
    ```
 
    The first part closes the REST API for visitors, except for the contact form. A cookie can be faked, so the Worker
    checks these addresses again and asks WordPress whether the login is real. When a store opens more in the
    [settings of the Worker](configuration.md#open-more-for-visitors), it needs one more exception here.
 
+   The last part is for files that customers have sent with a form. The web server often sends pictures and documents
+   itself, and then the `.htaccess` file of a plugin protects nothing.
+
 3. **Known holes**: other ports, PHP files outside of wp-admin, backups and settings files, forms and encoded queries for
    static folders, and requests that no browser sends:
 
    ```text
    not cf.edge.server_port in {80 443} or
-   http.request.uri.path.extension in {"bak" "env" "sql" "zip"} or
+   http.request.uri.path.extension in {"bak" "csv" "env" "sql" "zip"} or
    ((starts_with(http.request.uri.path, "/wp-content/") or starts_with(http.request.uri.path, "/wp-includes/")) and
-    (http.request.method eq "POST" or http.request.uri.query contains "%")) or
+    (http.request.method eq "POST" or http.request.uri.query contains "%" or http.request.uri.query contains "[")) or
    (http.request.method in {"GET" "HEAD"} and any(http.request.headers["content-length"][*] ne "0")) or
    (not http.cookie contains "wordpress_logged_in_" and
     url_decode(http.request.uri, "r") wildcard "*page=postman*" and
     url_decode(http.request.uri, "r") wildcard "*log_id=*") or
+   (http.user_agent contains "W3 Total Cache" and not ip.src in $server_ips) or
+   (starts_with(http.request.uri.path, "/wp-admin/load-") and len(http.request.uri.query) gt 500 and
+    not http.cookie contains "wordpress_logged_in_") or
    (url_decode(http.request.uri, "r") wildcard "*wc-api=*2c2p*" and
     not http.request.uri wildcard "/checkout*/order-received/*key=wc_order_*")
    ```
@@ -73,6 +82,10 @@ Set this up in the zone of a store before the Worker:
    listens there, and it would answer under the name of the store.
 
    Requests for static folders do not reach the Worker, so nothing else checks them.
+
+   W3 Total Cache shows its secret code to a program with its own name, and only the server itself uses this name.
+   The files `load-scripts.php` and `load-styles.php` put many files into one answer for everyone who asks. The login page
+   needs only a few of them.
 
    The last part is for the plugin of 2C2P, which cancels an order when anybody sends it a wrong result. A real result
    comes to the address of its order. The Worker asks WooCommerce whether the key in this address is right.
@@ -94,6 +107,7 @@ Set this up in the zone of a store before the Worker:
 
    ```text
    url_decode(http.request.uri, "r") wildcard "*../*" or
+   url_decode(http.request.uri, "r") wildcard r"*..\\*" or
    url_decode(http.request.uri, "r") wildcard "* union *select*" or
    any(url_decode(http.request.uri.args.values[*], "r")[*] wildcard "*<*=*") or
    any(url_decode(http.request.uri.args.names[*], "r")[*] contains "<")

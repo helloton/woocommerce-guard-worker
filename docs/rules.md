@@ -9,14 +9,15 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | Rule                    | Stops                                                                             | Staff |
 | ----------------------- | --------------------------------------------------------------------------------- | ----- |
 | `too-large`             | Forms and files above the limits                                                  | no    |
-| `too-many-fields`       | Forms with more fields than `maxFields`                                           | no    |
-| `form-format`           | Forms sent in a way that browsers never use, which can hide data                  | no    |
-| `plugin-exploit`        | Known holes in plugins that are open on every page                                | no    |
+| `too-many-fields`       | Forms with more fields than `maxFields`, or more than 20 files                    | no    |
+| `form-format`           | Forms that browsers never send, which can hide data or fill the memory of PHP     | no    |
+| `plugin-exploit`        | Known holes in plugins and PHP that are open on every page                        | no    |
 | `rest-route`            | REST API calls hidden in a form                                                   | no    |
 | `user-scan`             | Attempts to collect the names of accounts                                         | no    |
 | `unused-action`         | Background requests that no visitor needs                                         | no    |
 | `unused-api`            | Parts of the REST API that no visitor needs                                       | no    |
 | `admin-page`            | Names of pages of wp-admin, sent to a page of the store                           | no    |
+| `admin-link`            | Links from outside with a command for wp-admin. Opens the page without it         | yes   |
 | `login-first`           | Commands for wp-admin without a login of staff. Leads to the login page           | no    |
 | `unused-form`           | Forms that the site does not have, when it names its forms. Leads to the page     | no    |
 | `staff-role`            | Forms that ask for a staff role                                                   | no    |
@@ -55,6 +56,12 @@ The list of what visitors use is in [`visitors.js`](../src/config/visitors.js), 
 [`visitorForms`](configuration.md#a-site-without-woocommerce). It sends the visitor to the same page again instead of
 showing an error, because a page can arrive as a form too: after a challenge, Cloudflare may send the first visit on with
 the method `POST`.
+
+`admin-link` protects staff from links in mails, chats and on other websites. The browser sends their login with such a
+link, and some plugins obey the address alone. So a link from outside may say which page of wp-admin to open, and nothing
+else. The list of what it may say is `PAGE_FIELDS` in [`traffic.js`](../src/config/traffic.js). The rule cannot know what
+a service sends back when a plugin is connected to it. If such a connection fails, the log shows the name of the field.
+Set the rule to `log` until the plugin is connected, or add the field to the list.
 
 `login-first` closes wp-admin before WordPress does. WordPress loads every plugin before it asks for a login, and some
 plugins already do what the address says. Visitors go to the login page, the same as in WordPress. So an entry in the
@@ -96,6 +103,7 @@ All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rul
 | `order`                                | `true` for any order, or the kind: `classic`, `block`, `direct`         |
 | `paymentResult`                        | `true` for a payment result from a gateway                              |
 | `suspicious`                           | `true` when attack text may be somewhere in the request                 |
+| `deepNames`                            | `true` when a field has a name with more than 10 levels, like `a[b][c]` |
 | `sameSite`                             | `true` when the request comes from a page of the same store             |
 | `problem`                              | `too-large`, `too-many-fields` or `form-format`                         |
 | `any`                                  | A list of conditions, and one of them is enough                         |
@@ -104,7 +112,8 @@ All conditions in `{ }` must be true. In a list `[{ }, { }]`, one is enough. Rul
 | `test`                                 | A function `(visit) => true` for any other check, only in code          |
 
 Field names are compared the way PHP sees them. Values are compared as sent, with hidden encoding removed, also when
-several kinds lie on top of each other, and without the comments that can split a command, such as `union/**/select`.
+several kinds lie on top of each other, and without the comments and tags that can split a word, such as `union/**/select`
+and `onfoc<x>us=`.
 When a name must be a pattern, write pairs: `body: [[/^ref_\d+$/, '*']]`.
 
 ### Values

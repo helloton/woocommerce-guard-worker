@@ -77,6 +77,10 @@ export class Visit {
     return this.request.body ? Infinity : 0;
   }
 
+  get deepNames() {
+    return this.query.hasDeepNames || this.body.hasDeepNames;
+  }
+
   /** The name of a background request, for the log */
   get action() {
     const fields = [this.query, this.body].flatMap((list) => [...list.named('action'), ...list.named('wc-ajax')]);

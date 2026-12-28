@@ -10,6 +10,7 @@ const CR = 13;
 const LF = 10;
 const DASH = 45;
 const MAX_HEADER = 4096;
+const MOST_FILES = 20; // PHP accepts no more, but keeps the names of all of them in its memory
 
 const ODD = { problem: 'form-format' };
 
@@ -33,7 +34,7 @@ export function parseMultipart(data, type, { maxFields, maxFormKB }) {
   if (!mark.every((byte, i) => data[at + i] === byte)) return ODD;
 
   let textSize = 0;
-  while (body.all.length + files.length <= maxFields) {
+  while (body.all.length + files.length <= maxFields && files.length <= MOST_FILES) {
     let lineEnd = at + mark.length;
     if (data[lineEnd] === DASH && data[lineEnd + 1] === DASH) {
       // Closing mark: nothing may follow it
