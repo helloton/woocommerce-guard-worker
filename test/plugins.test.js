@@ -18,10 +18,16 @@ import {
 const RESULT = '/?wc-api=WC_Gateway_2c2p';
 const LOGIN = 'Basic ' + btoa('a:b');
 const SCRIPT = { 'sgpb-is-preview': '0', 'sgpb-WillOpen': 'alert(1)' };
+const INSTAGRAM = 'awb_instagram_get_data';
+const RUN_ACTION = btoa('{"link_target":{"data":"action_hook","action_name":"wp_scheduled_delete"}}');
 
 describe('a known hole', () => {
   it.each([
     ['Avada Builder, render logic', AJAX, { form: { action: ACTION, render_logics: 'W10=' } }],
+    ['Avada Builder, dynamic value', AJAX, { form: { action: INSTAGRAM, 'args[dynamic_params]': RUN_ACTION } }],
+    ['the same with more brackets', AJAX, { form: { action: INSTAGRAM, 'args[a][dynamic_params][]': RUN_ACTION } }],
+    ['the same without encoding', AJAX, { form: { action: INSTAGRAM, 'args[dynamic_params]': atob(RUN_ACTION) } }],
+    ['the same in an address', `${AJAX}?action=${INSTAGRAM}&args%5Bdynamic%5Fparams%5D=${RUN_ACTION}`, {}],
     ['Popup Builder, script', '/', { form: SCRIPT }],
     ['the same in a form with a file', '/', { files: [['f', randomBytes(3e6), 'a.jpg'], ...Object.entries(SCRIPT)] }],
     ['the same in the address', '/?' + new URLSearchParams(SCRIPT), {}],
@@ -32,6 +38,11 @@ describe('a known hole', () => {
     ['All-In-One Security, unsigned command', '/', { form: { udrpc_message: 'x', format: '1', key_name: 'x' } }],
   ])('%s', async (_, path, options) => {
     await expectStop('plugin-exploit', path, { ...options, headers: CUSTOMER });
+  });
+
+  it('Avada Builder: visitors can load more pictures from Instagram', async () => {
+    const form = { action: INSTAGRAM, page: '2', 'args[limit]': '8', 'args[dynamic_params]': '' };
+    await expectPass(AJAX, { form, headers: CUSTOMER });
   });
 
   it.each([
