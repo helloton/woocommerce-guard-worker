@@ -19,6 +19,7 @@ const RESULT = '/?wc-api=WC_Gateway_2c2p';
 const LOGIN = 'Basic ' + btoa('a:b');
 const SCRIPT = { 'sgpb-is-preview': '0', 'sgpb-WillOpen': 'alert(1)' };
 const INSTAGRAM = 'awb_instagram_get_data';
+const HEARTBEAT = 'data[wpo-heartbeat-1][updraft_smush_ajax][subaction]';
 const RUN_ACTION = btoa('{"link_target":{"data":"action_hook","action_name":"wp_scheduled_delete"}}');
 
 describe('a known hole', () => {
@@ -36,8 +37,18 @@ describe('a known hole', () => {
     ['the same on the domain without www', '/', { form: SCRIPT, host: STORE.replace('www.', '') }],
     ['CFDB7, deletion of a file', FEEDBACK, { files: Object.entries({ 'your-name': 'x', attackcfdb7_file: 'x' }) }],
     ['All-In-One Security, unsigned command', '/', { form: { udrpc_message: 'x', format: '1', key_name: 'x' } }],
+    ['Popup Builder, popup that is not public', '/?sg_popup_preview_id=5', {}],
+    ['W3 Total Cache, file of the server', '/?f_array%5B%5D=wp-content/debug.txt', {}],
+    ['WP-Optimize, command in a sign of life', AJAX, { form: { action: 'heartbeat', [HEARTBEAT]: 'clean_all' } }],
+    ['the same with the action in the address', `${AJAX}?action=heartbeat`, { form: { [HEARTBEAT]: 'clean_all' } }],
+    ['PHP, progress of an upload', '/', { files: Object.entries({ PHP_SESSION_UPLOAD_PROGRESS: 'x', a: '1' }) }],
   ])('%s', async (_, path, options) => {
     await expectStop('plugin-exploit', path, { ...options, headers: CUSTOMER });
+  });
+
+  it('WordPress: customers can ask whether their login has ended', async () => {
+    const form = { action: 'heartbeat', 'data[wp-auth-check]': 'true', interval: '60', _nonce: 'x' };
+    await expectPass(AJAX, { form, headers: MEMBER });
   });
 
   it('Avada Builder: visitors can load more pictures from Instagram', async () => {

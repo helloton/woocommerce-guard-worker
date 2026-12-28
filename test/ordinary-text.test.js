@@ -44,6 +44,8 @@ it.each([
   'ad {{site_source_name}} and {campaign, group}',
   '<!-- wp:paragraph -->Pasted from an editor<!-- /wp:paragraph -->',
   'the brown one <-- this one --> not the black one',
+  'come <b>on</b> time, <i>size</i> = 5, 100% ok',
+  'size <40 or >45, on 5%-10% sale = good',
 ])('%s', async (note) => {
   await expectPass('/', { form: { note }, headers: CUSTOMER });
   await expectPass('/?s=' + encodeURIComponent(note));
