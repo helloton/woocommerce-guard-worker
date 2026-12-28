@@ -54,3 +54,16 @@ it.each([
   await expectPass('/', { form: { note }, headers: CUSTOMER });
   await expectPass('/?s=' + encodeURIComponent(note));
 });
+
+it('names that a form builder gives to its fields', async () => {
+  const form = {
+    'Your name (required)': 'Ann',
+    "Men's or women's": 'yes',
+    'Size 40 or 41': '2',
+    'Colour on the outside / inside': 'black = ok',
+    '\u0e0a\u0e37\u0e48\u0e2d': 'Ann',
+  };
+  await expectPass('/', { form, headers: CUSTOMER });
+  await expectPass('/', { json: form, headers: CUSTOMER });
+  await expectPass('/', { files: Object.entries(form), headers: CUSTOMER });
+});

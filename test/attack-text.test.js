@@ -132,6 +132,7 @@ describe('attack text is stopped', () => {
     ['in a form with files', POST, { files: Object.entries({ action: ACTION, name: '<script>' }) }],
     ['in a request with another method', API, { method: 'OPTIONS', json: { a: '<script>' } }],
     ['in an address, as the name of a field', '/?a[%3Cscript%3E]=1', {}],
+    ['in an address, half in a name and half in its value', '/?%22onfocus=x()', {}],
     ['in an address, as a part of the REST API', API + '/%3Cscript%3E', {}],
     ['in an address, as a page', '/shop/%3Cscript%3E/', {}],
   ])('%s', async (_, path, options) => {
@@ -140,6 +141,9 @@ describe('attack text is stopped', () => {
 
   it.each([
     ['name of a field', { form: '%3Cscript%3E=1' }],
+    ['name and value of a field together', { form: "x'+or+'a'='a" }],
+    ['name and value in a form with files', { files: [["'onfocus", 'x()']] }],
+    ['key and value in JSON', { json: { list: [{ "' or 'a'": "'a" }] } }],
     ['key of a list', { form: 'a[1+union+select+1]=1' }],
     ['name in a form with files', { files: [['<script>', '1']] }],
     ['name of a file field', { files: [['<script>', 'x', 'a.jpg']] }],
