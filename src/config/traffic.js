@@ -40,9 +40,10 @@ export const LOGIN_PAGE = /^\/+wp-login\.php/i;
 /** What a link from outside may say to a page of wp-admin. Everything else could be a command. */
 export const PAGE_FIELDS = new Set([
   ...['page', 'path', 'tab', 'section', 'view', 'lang', 'message', 'updated', 'settings-updated'], // the page and its parts
-  ...['post', 'post_type', 'post_status', 'taxonomy', 'tag_id', 'term', 'user_id', 'id', 'c', 'p'], // an entry
-  ...['s', 'm', 'cat', 'orderby', 'order', 'paged', 'report', 'range', 'start_date', 'end_date'], // a list or a report
+  ...['post', 'post_type', 'post_status', 'taxonomy', 'tag_id', 'term', 'user_id', 'id', 'item', 'c', 'p'], // an entry
+  ...['s', 'm', 'cat', 'orderby', 'order', 'paged', 'mode', 'type', 'report', 'range', 'start_date', 'end_date'], // a list
   ...['adminhash', 'newuseremail'], // a new mail address, from a mail of WordPress
+  ...['force-check', 'wpcode-safe-mode'], // typed by hand, to look for updates or after a mistake in a snippet
   // The answer of a login somewhere else, for example at Google
   ...['code', 'state', 'scope', 'authuser', 'prompt', 'hd', 'iss', 'session_state', 'error', 'error_description'],
 ]);
