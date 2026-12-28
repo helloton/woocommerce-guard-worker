@@ -95,7 +95,7 @@ describe('message', () => {
       'personal data',
       '/?wc-ajax=checkout',
       { form: { billing_city: '<b>', _wpnonce: 'x' }, headers: CUSTOMER },
-      'A name, address or phone field contains a link',
+      'A name, address, phone number or note contains a link',
     ],
     [
       'quantity',

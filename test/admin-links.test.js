@@ -45,6 +45,11 @@ describe('a link from outside that gives a command to wp-admin', () => {
       '/wp-admin/post.php?post=1&action=edit',
     ],
     ['the same with more encoding', '/wp-admin/admin.php?page=a&tab=%2527x', '/wp-admin/admin.php?page=a'],
+    [
+      'page of WooCommerce that obeys other sites',
+      '/wp-admin/admin.php?page=wc-admin&path=%2Fcustomize-store%2Fassembler-hub',
+      '/wp-admin/admin.php?page=wc-admin',
+    ],
     ['the same on the login page', '/wp-login.php?wp_lang=x%3C%21%3E&action=register', '/wp-login.php?action=register'],
     ['the same in the name of a field', '/wp-login.php?x%60=1', '/wp-login.php'],
   ])('can hide nothing: %s', async (_, path, page) => {
