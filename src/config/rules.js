@@ -58,6 +58,9 @@ export const RULES = [
       { field: { action: 'heartbeat' }, body: [[/^data\[(?!wp-auth-check\])/i, '*']] },
       { path: BACKGROUND, header: { authorization: 'basic *' } }, // All-in-One WP Migration: CVE-2026-89064
       { body: { udrpc_message: '*', format: { below: 2 } } }, // All-In-One Security: CVE-2026-96825
+      { field: { wpml_sso_token_domain: '*' } }, // WPML, for shops with one domain per language: CVE-2026-76877
+      // WPCode switches all snippets off. Staff do this on their own pages: CVE-2026-101301
+      { field: { 'wpcode-safe-mode': '*' }, not: { path: [STAFF_FILES, LOGIN_PAGE] } },
       { body: { php_session_upload_progress: '*' } }, // PHP itself: CVE-2026-109619, CVE-2026-115560
     ],
   },

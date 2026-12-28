@@ -9,6 +9,7 @@ import { Field } from '../request/field.js';
 
 const BACKGROUND = /^\/+wp-admin\/+admin-(ajax|post)\.php/i;
 const TARGET = 'redirect_to';
+const BREAKS_OUT = /[<>"'`]/; // could end the place in the page where a plugin shows it, and start a script
 
 /** The address says more than which page to show */
 export function hasCommand(visit) {
@@ -30,9 +31,10 @@ export function withoutCommand({ url }) {
 function readAddress(url) {
   const path = decode(url.pathname);
   const fields = Array.from(url.searchParams, ([name, value]) => new Field(name, value));
+  const plain = fields.filter(({ name, value }) => !BREAKS_OUT.test(decode(name + value)));
   const kept = LOGIN_PAGE.test(path)
-    ? fields.map((field) => cleanTarget(field, url))
-    : fields.filter((field) => isHarmless(field, path));
+    ? plain.map((field) => cleanTarget(field, url))
+    : plain.filter((field) => isHarmless(field, path));
   return { fields, kept };
 }
 

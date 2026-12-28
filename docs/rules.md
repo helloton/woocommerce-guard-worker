@@ -30,6 +30,7 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | `internal-address`      | The address where a cloud server shows its own keys                               | no    |
 | `php-code`              | PHP code, code in the tags of page caches, commands for the server                | no    |
 | `shortcode-injection`   | Shortcodes and Avada tokens, which many plugins run for everyone                  | no    |
+| `formula-injection`     | Formulas that start a program when staff open the entries of a form in Excel      | no    |
 | `object-injection`      | Serialized PHP objects                                                            | no    |
 | `header-attack`         | Attack text in cookies and other headers                                          | yes   |
 | `upload-type`           | Files that can run, or that are not in `uploadTypes`                              | no    |
@@ -59,7 +60,8 @@ the method `POST`.
 
 `admin-link` protects staff from links in mails, chats and on other websites. The browser sends their login with such a
 link, and some plugins obey the address alone. So a link from outside may say which page of wp-admin to open, and nothing
-else. The list of what it may say is `PAGE_FIELDS` in [`traffic.js`](../src/config/traffic.js). The rule cannot know what
+else. The list of what it may say is `PAGE_FIELDS` in [`traffic.js`](../src/config/traffic.js). Text with quotes or
+angle brackets is cut too, also for the login page, because a page that shows it could run it. The rule cannot know what
 a service sends back when a plugin is connected to it. If such a connection fails, the log shows the name of the field.
 Set the rule to `log` until the plugin is connected, or add the field to the list.
 

@@ -64,7 +64,8 @@ Set this up in the zone of a store before the Worker:
 
    ```text
    not cf.edge.server_port in {80 443} or
-   http.request.uri.path.extension in {"bak" "csv" "env" "sql" "zip"} or
+   http.request.uri.path.extension in {"bak" "csv" "env" "log" "sql" "zip"} or
+   http.request.uri.path contains "/error_log" or
    ((starts_with(http.request.uri.path, "/wp-content/") or starts_with(http.request.uri.path, "/wp-includes/")) and
     (http.request.method eq "POST" or http.request.uri.query contains "%" or http.request.uri.query contains "[")) or
    (http.request.method in {"GET" "HEAD"} and any(http.request.headers["content-length"][*] ne "0")) or

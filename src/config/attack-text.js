@@ -7,6 +7,7 @@ export const ATTACK_TEXT = {
   'script-injection': [
     /<\s{0,20}\/?\s{0,20}(script|iframe|object|embed)\b|<\/?(svg|math|link|meta|base|form|style)\b|<!(doctype|entity)\b/i, // tags that run or load code
     /<[a-z][^<>]*[\s"'/]on[a-z]{3,50}\s*=/i, // <img onerror=
+    /<\s+[a-z][^<>]*[\s"'/](id|class|href|src|name|style)\s*=/i, // < area id= becomes a tag in WordPress: CVE-2026-64638
     /\bon(abort|activate|after|animation|appinst|aria|auto|auxclick|before|begin|blur|bounce|cancel|canplay|cell|change|click|close|command|content|context|control|copy|cue|cut|data|dblclick|deactiv|device|drag|drop|duration|emptied|encrypt|end|error|filter|finish|focus|form|fullscreen|gamepad|gesture|gotpointer|hash|help|input|interest|invalid|key|language|layout|load|lose|lost|media|message|mouse|move|moz|offline|online|orientation|outofsync|page(hide|reveal|show|swap)|paste|pause|play|pointer|popstate|progress|prompt|property|rate|readystate|redo|rejection|repeat|reset|resize|resume|reverse|row|scroll|search|security|seek|select|show|slot|stalled|start|stop|storage|submit|suspend|sync?rest|time(error|update)|toggle|touch|track|transition|undo|unhandled|unload|urlflip|userprox|volume|waiting|webkit|wheel|zoom)[a-z]{0,40}\s*=/i, // " onfocus= breaks out of a tag
     /\b(j[\t\r\n]*a[\t\r\n]*v[\t\r\n]*a|v[\t\r\n]*b)[\t\r\n]*s[\t\r\n]*c[\t\r\n]*r[\t\r\n]*i[\t\r\n]*p[\t\r\n]*t\s*:|\bdata:\s*(text\/(html|xml|javascript)|application\/|image\/svg)/i, // javascript:
     /\balert\(\s*[\w'"`/]|\bdocument\.(cookie|domain|location|write)\b|\bstring\.fromcharcode\b/i,
@@ -19,7 +20,7 @@ export const ATTACK_TEXT = {
     /\b(sleep|benchmark|pg_sleep)\(\s*([\d(.@~+-]|if\b|case\b|select\b)/i, // sleep(5)
     /\b(and|or|xor|select|if|then|else)\b[\s(]*(sleep|benchmark)\s+\(\s*[\d.]+\s*[),]/i, // and sleep (5)
     /\b(database|schema|version|(current_|session_|system_)?user)\s*\(\s*\)|@@(version|hostname|datadir|basedir|global)\b/i,
-    /\b(extractvalue|updatexml|load_file)\s*\(/i,
+    /\b(extractvalue|updatexml|load_file|[lr]pad)\s*\(/i,
     /\binformation_schema\b|\binto\s+(out|dump)file\b|\bwaitfor\s+delay\b|;\s*(drop|truncate)\s+table\b|\border\s+by\s+\d+(--|#)/i,
     /['"`][\s)]*(\b(or|and)\b|\|\||&&)[\s(]*(not\b[\s(]*)?(?<quote>['"`]?)(?<word>\w+(\(\d*\))?)\k<quote>\s*(=|like\b)\s*\k<quote>?\k<word>(?!\w)/i, // ' or 'a'='a
     /(\b(or|and|where|having)\b|\|\||&&)[\s(]*(not\b[\s(]*)?(?<number>\d+)\s*=\s*\k<number>\b/i, // or 1=1
@@ -51,6 +52,11 @@ export const ATTACK_TEXT = {
     // In Avada {action_hook,...} runs a function and {user_meta,...} shows private data: CVE-2026-97670, CVE-2026-97471
     /\{\s*(action(_hook)?|shortcode|user(_meta)?|post_custom_field|acf_\w+|woo_order_\w+)\s*,/i,
     /render_logics/i, // Avada
+  ],
+  'formula-injection': [
+    // Staff open the entries of a form in Excel or Google Sheets, which run a formula: CVE-2018-9035
+    /\|\s*'[^'\n]*'\s*!/, // =cmd|' /C calc'!A0
+    /\b(webservice|filterxml|import(xml|data|html|feed|range))\s*\(|[=+@-]\s*(hyperlink|dde)\s*\(/i,
   ],
   'object-injection': [
     /\b[OC]:\+?\d+:\\*"[\w\\]+":\d+:/, // serialized PHP object
