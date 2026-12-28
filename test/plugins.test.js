@@ -42,6 +42,9 @@ describe('a known hole', () => {
     ['WP-Optimize, command in a sign of life', AJAX, { form: { action: 'heartbeat', [HEARTBEAT]: 'clean_all' } }],
     ['the same with the action in the address', `${AJAX}?action=heartbeat`, { form: { [HEARTBEAT]: 'clean_all' } }],
     ['PHP, progress of an upload', '/', { files: Object.entries({ PHP_SESSION_UPLOAD_PROGRESS: 'x', a: '1' }) }],
+    ['WPML, login on the domain of another language', '/?wpml_sso_token_domain=x&wpml_user_signed_in=1', {}],
+    ['the same on the login page', '/wp-login.php?wpml_sso_token_domain=x', {}],
+    ['WPCode, all snippets off', '/shop/?wpcode-safe-mode=1&x=wp-login.php', {}],
   ])('%s', async (_, path, options) => {
     await expectStop('plugin-exploit', path, { ...options, headers: CUSTOMER });
   });
@@ -49,6 +52,11 @@ describe('a known hole', () => {
   it('WordPress: customers can ask whether their login has ended', async () => {
     const form = { action: 'heartbeat', 'data[wp-auth-check]': 'true', interval: '60', _nonce: 'x' };
     await expectPass(AJAX, { form, headers: MEMBER });
+  });
+
+  it('WPCode: staff can open the login page after a mistake in a snippet', async () => {
+    await expectPass('/wp-login.php?wpcode-safe-mode=1');
+    await expectPass('/wp-admin/?wpcode-safe-mode=1', { headers: STAFF });
   });
 
   it('Avada Builder: visitors can load more pictures from Instagram', async () => {

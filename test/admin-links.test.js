@@ -39,6 +39,14 @@ describe('a link from outside that gives a command to wp-admin', () => {
     ['list with an unusual character', '/wp-admin/admin.php?page=a&post%5B%C3%A4%5D=1', '/wp-admin/admin.php?page=a'],
     ['encoded path', '/wp-admin/admin%2Ephp?page=a&delete=1', '/wp-admin/admin%2Ephp?page=a'],
     ['secret code of WordPress that is only made up', '/wp-admin/?page=a&_wpnonce=1', '/wp-admin/?page=a'],
+    [
+      'text that breaks out of the page',
+      '/wp-admin/post.php?post=1&action=edit&lang=x%22+title%3Dx',
+      '/wp-admin/post.php?post=1&action=edit',
+    ],
+    ['the same with more encoding', '/wp-admin/admin.php?page=a&tab=%2527x', '/wp-admin/admin.php?page=a'],
+    ['the same on the login page', '/wp-login.php?wp_lang=x%3C%21%3E&action=register', '/wp-login.php?action=register'],
+    ['the same in the name of a field', '/wp-login.php?x%60=1', '/wp-login.php'],
   ])('can hide nothing: %s', async (_, path, page) => {
     const { headers } = await expectStop('admin-link', path, { headers: comingFrom('cross-site') });
     expect(headers.get('location')).toBe(STORE + page);
@@ -56,8 +64,8 @@ describe('a link from outside that gives a command to wp-admin', () => {
     ['address without https', STORE.replace('https', 'http') + INSTALL, STORE + PLUGINS],
     [
       'characters that WordPress removes',
-      STORE + INSTALL.replace('wp-admin', 'wp-"ad\nmin'),
-      STORE + '/wp-%22admin/admin.php?page=avada-plugins',
+      STORE + INSTALL.replace('wp-admin', 'wp-{ad\nmin'),
+      STORE + '/wp-%7Badmin/admin.php?page=avada-plugins',
     ],
     ['background request', STORE + AJAX + '?action=a', STORE + '/wp-admin/'],
     ['login page in the login page', STORE + LOGIN + encode(INSTALL), STORE + LOGIN + encode(STORE + PLUGINS)],
@@ -97,6 +105,7 @@ describe('a link from outside that only shows something', () => {
     ['login page with another website, where WordPress does not go', LOGIN + encode('https://evil.example' + INSTALL)],
     ['login page with an address that nobody can open', LOGIN + encode('https://')],
     ['lost password', '/wp-login.php?action=rp&key=abc&login=ann'],
+    ['login page in another language', '/wp-login.php?wp_lang=zh_TW'],
   ])('%s', async (_, path) => {
     await expectPass(path, { headers: comingFrom('cross-site') });
   });

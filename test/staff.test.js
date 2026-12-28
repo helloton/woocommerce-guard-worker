@@ -72,7 +72,7 @@ describe('staff', () => {
 
   it.each(['cross-site', 'same-site', 'none'])('must not follow a dangerous link from outside: %s', async (from) => {
     const headers = { ...STAFF, 'sec-fetch-site': from };
-    await expectStop('script-injection', '/wp-admin/admin.php?page=%22onfocus%3Dalert(1)', { headers });
+    await expectStop('script-injection', '/wp-admin/admin.php?page=x+onfocus%3Dalert(1)', { headers });
   });
 
   it.each(['cross-site', 'none'])('may open a page of wp-admin from a mail or a bookmark: %s', async (from) => {

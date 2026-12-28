@@ -46,6 +46,10 @@ it.each([
   'the brown one <-- this one --> not the black one',
   'come <b>on</b> time, <i>size</i> = 5, 100% ok',
   'size <40 or >45, on 5%-10% sale = good',
+  'size < medium & colour = black',
+  'price < normal price, name on the bag: Ann',
+  "color: black|brown|'navy', the hyperlink(s) do not work",
+  'the import data (xml) = ok, = image (1)',
 ])('%s', async (note) => {
   await expectPass('/', { form: { note }, headers: CUSTOMER });
   await expectPass('/?s=' + encodeURIComponent(note));
