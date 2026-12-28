@@ -38,7 +38,7 @@ alone gives away is stopped earlier, by the [firewall](firewall.md).
 | `order-origin`          | Orders that do not come from a page of the store                                  | yes   |
 | `order-session`         | Orders without a shopping session                                                 | no    |
 | `order-nonce`           | Orders without the security code of the checkout page                             | yes   |
-| `order-field`           | Links, HTML or line breaks in names, addresses and phone numbers                  | yes   |
+| `order-field`           | Links, HTML or line breaks in names, addresses and phones, and HTML in the note   | yes   |
 | `order-rate`            | More than 8 orders per minute from one visitor                                    | yes   |
 | `account-rate`          | More than 10 logins, sign-ups or lost passwords per minute from one visitor       | no    |
 | `form-rate`             | More than 20 forms, uploads, coupons or order lookups per minute from one visitor | no    |

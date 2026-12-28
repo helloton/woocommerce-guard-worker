@@ -21,6 +21,7 @@ const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|ph
 const PAGE_FORMS = ['_mc4wp_form_id', '_wpcf7', 'et_pb_contactform_submit*', 'frm_action', 'gform_submit', 'wpforms'];
 const POPUP_SETTINGS =
   /^(sg_popup_preview_id$|sgpb-(is-preview|type|target|events|conditions|css-editor|html|(should|will|did)(open|close)))/i;
+const ENDS_TEXT = /'(?!(s|t|d|m|re|ll|ve)\b)/i; // an apostrophe that is not in the middle of a word, such as men's
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
@@ -51,6 +52,9 @@ export const RULES = [
       { field: { render_logics: '*' } }, // Avada Builder
       { field: { '*dynamic_params*': /./ } }, // Avada Builder runs any action of WordPress that is named in it
       { field: { '*cfdb7_file*': '*' } }, // Contact Form CFDB7: CVE-2026-107652
+      // It also puts names and lists of a form into a command for the database: CVE-2025-4665
+      { body: { _wpcf7: '*' }, field: [[/['"\\]/, '*']] },
+      { body: { _wpcf7: '*' }, field: [[/\[/, ENDS_TEXT]] },
       { field: [[POPUP_SETTINGS, '*']] }, // Popup Builder: CVE-2023-6000
       { field: { page: 'postman_*', log_id: '*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
       { field: { f_array: '*' } }, // W3 Total Cache shows files of the server: CVE-2026-9282
@@ -58,6 +62,7 @@ export const RULES = [
       { field: { action: 'heartbeat' }, body: [[/^data\[(?!wp-auth-check\])/i, '*']] },
       { path: BACKGROUND, header: { authorization: 'basic *' } }, // All-in-One WP Migration: CVE-2026-89064
       { body: { udrpc_message: '*', format: { below: 2 } } }, // All-In-One Security: CVE-2026-96825
+      { query: { loginSocial: '*', action: 'unlink' }, sameSite: false }, // Nextend Social Login: CVE-2025-13737
       { field: { wpml_sso_token_domain: '*' } }, // WPML, for shops with one domain per language: CVE-2026-76877
       // WPCode switches all snippets off. Staff do this on their own pages: CVE-2026-101301
       { field: { 'wpcode-safe-mode': '*' }, not: { path: [STAFF_FILES, LOGIN_PAGE] } },
@@ -183,10 +188,11 @@ export const RULES = [
       any: [
         { field: [[PERSONAL_DATA, (value) => value.length > 200 || /[<>\r\n\0]/.test(value)]] },
         { field: [[PERSONAL_DATA, /https?:\/\/|www\./i]], except: ['*company', '*email'] },
+        { field: { order_comments: /<[a-z!/]/i } }, // WooCommerce shows HTML in a note to staff: CVE-2024-9944
       ],
     },
     message:
-      'A name, address or phone field contains a link or an unsupported character. Please correct it and try again.',
+      'A name, address, phone number or note contains a link or an unsupported character. Please correct it and try again.',
   },
 
   // ---------- Too many in one minute from one IP ----------

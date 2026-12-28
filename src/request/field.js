@@ -41,7 +41,7 @@ export class FieldList {
   }
 
   add(rawName, value) {
-    this.checkName(rawName);
+    this.checkName(rawName, value);
     const field = new Field(rawName, value);
     this.all.push(field);
     const name = field.base.toLowerCase();
@@ -50,9 +50,12 @@ export class FieldList {
     else this.#byName.set(name, [field]);
   }
 
-  /** An attack can also hide in a name, so an unusual name is listed as one more value */
-  checkName(rawName) {
-    if (!/^[\w.:[\]-]*$/.test(rawName)) this.all.push(new Field('(name)', rawName));
+  /** An attack can also hide in a name, or begin there: ?"onfocus=x(). So an unusual name is listed as one more value. */
+  checkName(rawName, value) {
+    if (!/^[\w.:[\]-]*$/.test(rawName)) {
+      const rest = value === undefined ? '' : '=' + value.slice(0, 200);
+      this.all.push(new Field('(name)', rawName + rest));
+    }
     if (rawName.split('[', MOST_LEVELS + 2).length > MOST_LEVELS + 1) this.hasDeepNames = true;
   }
 

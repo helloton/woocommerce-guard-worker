@@ -40,6 +40,7 @@ function readAddress(url) {
 
 function isHarmless({ name, base, value }, path) {
   if (!/^[\w-]+(\[[\w-]*\])*$/.test(name)) return false;
+  if (/customize-store/i.test(value)) return false; // this page of WooCommerce obeys the site that opens it: CVE-2025-5062
   if (base.toLowerCase() !== 'action') return PAGE_FIELDS.has(base.toLowerCase());
   // WordPress asks again before it does something with a comment, because its mails contain such links
   return value === 'edit' || /\/comment\.php$/i.test(path);
