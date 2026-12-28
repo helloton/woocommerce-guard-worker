@@ -51,6 +51,7 @@ export const RULES = [
     name: 'plugin-exploit', // holes that are open on every page. The others are behind unused-action and unused-api.
     match: [
       { field: { render_logics: '*' } }, // Avada Builder
+      { field: { '*dynamic_params*': /./ } }, // Avada Builder runs any action of WordPress that is named in it
       { field: { '*cfdb7_file*': '*' } }, // Contact Form CFDB7: CVE-2026-107652
       { field: [[POPUP_SETTINGS, '*']] }, // Popup Builder: CVE-2023-6000
       { field: { page: 'postman_*', log_id: '*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
