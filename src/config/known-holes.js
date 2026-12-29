@@ -1,5 +1,5 @@
 /**
- * Known holes in plugins and in PHP that are open on every page, written like the match of a rule.
+ * Known holes in WordPress, plugins and PHP that are open on every page, written like the match of a rule.
  * A hole behind a background request or the REST API needs no entry, because visitors.js names the few that stay open.
  */
 import { BACKGROUND, LOGIN_PAGE, STAFF_FILES } from './traffic.js';
@@ -10,6 +10,11 @@ const POPUP_SETTINGS =
   /^(sg_popup_(preview_)?id$|sgpb-(is-preview|type|target|events|conditions|css-editor|html|(should|will|did)(open|close)))/i;
 
 export const KNOWN_HOLES = [
+  // WordPress shows the name from a login form again. Only another site would send a form with a script in it.
+  { path: LOGIN_PAGE, method: 'POST', sameSite: false, not: { query: { loginSocial: '*' } } }, // CVE-2026-64638
+  // It also shows changes in the Customizer that are not public yet, before versions 7.1.4 and 4.9.35
+  { field: { wp_customize: '*' } },
+
   // Avada Builder. It runs any action of WordPress that is named in a dynamic value.
   { field: { render_logics: '*' } },
   { field: { '*dynamic_params*': /./ } },

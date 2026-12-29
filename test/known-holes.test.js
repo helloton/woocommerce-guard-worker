@@ -1,4 +1,4 @@
-/** Known holes in plugins and PHP that are open on every page. The ones behind a background request are in visitors.test.js. */
+/** Known holes in WordPress, plugins and PHP that are open on every page. The ones behind a background request are in visitors.test.js. */
 import { describe, it } from 'vitest';
 import { randomBytes } from './support/forms.js';
 import {
@@ -9,6 +9,7 @@ import {
   MEMBER,
   POST,
   STAFF,
+  STAFF_ON_PAGE,
   STORE,
   expectPass,
   expectStop,
@@ -52,6 +53,8 @@ describe('a known hole', () => {
     ['Popup Builder, link that opens a draft', '/shop/?sg_popup_id=5', {}],
     ['WPML, command for a translation', '/en/?icl_tm_action=save_translation&resign=1&job_id=2', {}],
     ['the same in a form', '/', { form: { icl_tm_action: 'cancel_jobs', 'icl_translation_id[]': '5' } }],
+    ['WordPress, changes in the Customizer that nobody may see yet', '/?wp_customize=on', {}],
+    ['the same in a form', '/shop/', { form: { wp_customize: 'on', customized: '{}' } }],
   ])('%s', async (_, path, options) => {
     await expectStop('plugin-exploit', path, { ...options, headers: CUSTOMER });
   });
@@ -71,6 +74,36 @@ describe('a known hole', () => {
     ];
     await expectPass(FEEDBACK, { files: files.slice(0, 4), headers: CUSTOMER });
     await expectPass('/', { files: files.slice(1), headers: CUSTOMER });
+  });
+
+  it('WordPress: staff can see their changes in the Customizer', async () => {
+    const PREVIEW = '/shop/?customize_changeset_uuid=0b1c2d3e-1111&customize_theme=my-theme';
+    await expectPass(PREVIEW + '&customize_messenger_channel=preview-0', { headers: STAFF_ON_PAGE });
+    await expectPass(PREVIEW, {
+      form: { wp_customize: 'on', customized: '{"blogname":"Shop"}' },
+      headers: STAFF_ON_PAGE,
+    });
+  });
+
+  it('WordPress: another site cannot send the login form', async () => {
+    const form = { log: 'ann<b>', pwd: 'x' };
+    await expectStop('plugin-exploit', '/wp-login.php', { form, headers: { origin: 'https://evil.example' } });
+    await expectStop('plugin-exploit', '/wp-login.php', { form, headers: { referer: 'https://evil.example/' } });
+    await expectStop('plugin-exploit', '//wp-login.php', { form, headers: { origin: 'null' } });
+    await expectStop('plugin-exploit', '/wp-login.php', { form, headers: { origin: STORE + '.evil.example' } });
+    await expectStop('plugin-exploit', '/wp-login.php', { form });
+  });
+
+  it('WordPress: people log in on the login page of the store', async () => {
+    const form = { log: 'ann', pwd: 'x', 'wp-submit': 'Log In' };
+    await expectPass('/wp-login.php', { form, headers: { origin: STORE } });
+    await expectPass('/wp-login.php', { form, headers: { origin: 'null', referer: STORE + '/wp-login.php' } });
+    await expectPass('/wp-login.php?action=lostpassword', { form: { user_login: 'ann' }, headers: CUSTOMER });
+  });
+
+  it('Nextend Social Login: the answer of a login somewhere else can be a form', async () => {
+    const form = { code: 'x', state: 'y' };
+    await expectPass('/wp-login.php?loginSocial=apple', { form, headers: { origin: 'https://appleid.apple.com' } });
   });
 
   it('Nextend Social Login: another site cannot take a social login away from an account', async () => {

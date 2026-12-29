@@ -11,7 +11,7 @@ The Cloudflare WAF sees addresses and headers. This Worker also reads what is in
 
 | Kind              | Examples                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------- |
-| Plugin exploits   | Known holes in Avada Builder, Popup Builder, CFDB7, Post SMTP and others                |
+| Plugin exploits   | Known holes in WordPress, Avada Builder, Popup Builder, CFDB7, Post SMTP and others     |
 | Unknown holes     | Every background request and part of the REST API that the pages of a site do not use   |
 | Permission tricks | REST API through a form, pages of wp-admin on the store, sign-up as administrator       |
 | Forged payments   | Results of 2C2P that would cancel an order or show its secret key                       |
