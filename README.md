@@ -20,7 +20,7 @@ The Cloudflare WAF sees addresses and headers. This Worker also reads what is in
 | Abnormal orders   | Orders that skip the checkout page, wrong quantities, links in names                    |
 | Floods            | Too many orders or forms per minute from one visitor                                    |
 
-It also keeps crawlers away from endless filter pages, which saves quota and work for the web server.
+It also asks crawlers in `robots.txt` to leave out endless filter pages, which saves quota and work for the web server.
 
 A site without WooCommerce, such as a blog or the site of a company, is protected the same way. It can also name its
 forms, so that no other form reaches WordPress.
@@ -52,7 +52,7 @@ Every push to `main` is tested and deployed by Cloudflare. See [Operations](docs
 ```text
 src/
   index.js            Entry point: checks a request, then forwards or answers it, and writes the log
-  config/             Default settings, rules, attack text, messages, orders, and what visitors use
+  config/             Default settings, rules, known holes, attack text, messages, orders, and what visitors use
   engine/             Rule language, settings per store, and the loop that runs the rules
   request/            Reads forms, JSON and uploads the way PHP does
   checks/             Attack text, unused doors, payment results, limits per minute, and store staff

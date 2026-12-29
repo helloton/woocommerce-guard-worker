@@ -68,8 +68,9 @@ is only in the log. The log names the field but never its content, so it holds n
 **Answer where the visitor looks.** The checkout shows the reply above its form. The cart saves a new quantity in the
 background and hides every error, so the Worker sends the page of the cart again, unchanged, with the reply on top.
 
-**Keep crawlers out of the filters.** Crawlers open every combination of filters and sort orders, and each one is a slow
-page with products that they already know. The Worker adds lines to `robots.txt` that ask them not to.
+**Tell crawlers what is worth a visit.** Crawlers open every combination of filters and sort orders, and each one is a
+slow page with products that they already know. The Worker adds lines to `robots.txt` that ask them not to. The same file
+says that AI may use the texts for answers, but not for training.
 
 **Start warm.** Code and patterns are slow the first times they run, and a request on the Free plan may use only 10 ms.
 So `engine/warm-up.js` checks some sample visits when the Worker starts, where 1 second is allowed. Some samples are in

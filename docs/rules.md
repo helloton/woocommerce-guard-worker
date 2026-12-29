@@ -49,6 +49,10 @@ The rules from `script-injection` to `object-injection` look at the values and n
 the path. `header-attack` looks for the same text in headers. In payment results from a gateway, `script-injection` only
 records, because a gateway may send back the name of a product with HTML, and a real payment must never be lost.
 
+The holes behind `plugin-exploit` are in [`known-holes.js`](../src/config/known-holes.js), sorted by plugin. The rule also
+stops links with `sg_popup_id`. With such a link, Popup Builder opens a popup that is still a
+draft. A campaign that needs the link has to use another way to open its popup, for example a button on the page.
+
 `unused-action` and `unused-api` stop holes that nobody knows yet, and many known ones that need no rule of their own.
 The list of what visitors use is in [`visitors.js`](../src/config/visitors.js), and a store
 [can add more](configuration.md#open-more-for-visitors).

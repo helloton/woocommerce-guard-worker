@@ -39,7 +39,7 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 | `rules`          | `{}`     | Changes to rules by name                                                        |
 | `extraRules`     | `[]`     | More rules                                                                      |
 | `allow`          | `[]`     | Requests that are never stopped                                                 |
-| `crawlRules`     | see text | Lines for all crawlers in `robots.txt`                                          |
+| `crawlRules`     | `[]`     | More lines for `robots.txt`, or `null` to leave the file as it is               |
 
 `rules`, `extraRules` and `allow` use the rule language, see [Rules](rules.md). An example:
 
@@ -54,9 +54,24 @@ In the Cloudflare dashboard, open the Worker, then **Settings > Variables and se
 }
 ```
 
-`crawlRules` keeps crawlers away from filters, sort orders and cart links, and says that texts may be used for search
-and answers but not for training. The [default](../src/config/defaults.js) fits WooCommerce, Avada and YITH. An own list
-replaces it, and `[]` leaves `robots.txt` as it is. It has an effect only in the mode `"block"`.
+## Lines for crawlers
+
+The Worker adds [lines](../src/config/crawlers.js) to the `robots.txt` of every site in the mode `"block"`:
+
+- Crawlers stay out of addresses that show nothing new: feeds of single pages, the REST API, and for a shop also filters,
+  sort orders and the cart.
+- Texts may be used for search and for answers, but not to train AI.
+
+`crawlRules` adds more lines for one site. Three examples:
+
+| Line                                                | Use                                                                   |
+| --------------------------------------------------- | --------------------------------------------------------------------- |
+| `"Sitemap: https://www.example.com/wp-sitemap.xml"` | `robots.txt` does not name the sitemap                                |
+| `"Disallow: /*?s="`, `"Disallow: /*&s="`            | Links to searches come from spam, and nobody has to find a search     |
+| `"Disallow: /wp-admin/admin-ajax.php*"`             | A page sends statistics in the background, but loads no content there |
+
+WordPress allows `/wp-admin/admin-ajax.php`. The longer line with `*` counts more. First make sure that every page still
+shows its content when these requests are missing.
 
 ## Open more for visitors
 
@@ -96,7 +111,7 @@ WooCommerce always asks for the key in `wc/v3/`. The same parts also need an exc
 
 ## A site without WooCommerce
 
-The same Worker protects a blog or the site of a company. Four settings make it fit:
+The same Worker protects a blog or the site of a company. Three settings make it fit:
 
 ```json
 {
@@ -104,20 +119,19 @@ The same Worker protects a blog or the site of a company. Four settings make it 
     "mode": "block",
     "shop": false,
     "visitorForms": ["_wpcf7"],
-    "uploadTypes": [],
-    "crawlRules": ["Content-Signal: search=yes, ai-input=yes, ai-train=no"]
+    "uploadTypes": []
   }
 }
 ```
 
 - **`shop: false`** changes how the Worker recognises staff. WooCommerce keeps customers out of wp-admin. Without it,
-  every member can open the own profile there, so only people who may write posts count as staff.
+  every member can open the own profile there, so only people who may write posts count as staff. The lines about filters
+  and carts in `robots.txt` are left out too.
 - **`visitorForms`** names the forms on the pages, each by a field that it always has: `_wpcf7` for Contact Form 7,
   `wpforms` for WPForms. A name may contain `*`. All other forms from visitors never reach WordPress, for example a command
   for a plugin, a comment or a trackback. The visitor sees the page again. Logins, background requests and the REST API
   have rules of their own and need no name here.
 - **`uploadTypes: []`** accepts no file, when no form asks for one.
-- **`crawlRules`** needs no lines about filters and carts.
 
 After a new form is added to the site, add one of its fields too. Until then the form does nothing, and the
 [log](operations.md#read-the-log) shows the rule `unused-form` with the name of its first field.

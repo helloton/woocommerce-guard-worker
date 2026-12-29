@@ -32,6 +32,9 @@ export const API_CLIENT = [
   { type: 'application/json', path: REST_API, query: { '*consumer_key': '*' } },
 ];
 
+/** Files that take background requests, from visitors too */
+export const BACKGROUND = ['*/admin-ajax.php*', '*/admin-post.php*'];
+
 /** Files of wp-admin that ask for a login. The others are for background requests, the login page and updates. */
 export const STAFF_FILES =
   /^\/+wp-admin\/+(?!(admin-(ajax|post)|load-(styles|scripts)|install|setup-config|upgrade)\.php)[^.]*(\.php|$)/i;

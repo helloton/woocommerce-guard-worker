@@ -45,19 +45,6 @@ export const DEFAULTS = {
   /** Requests that are never stopped, written like the match of a rule */
   allow: [],
 
-  /** Lines for all crawlers in robots.txt. Filters and sort orders only show the same products again. */
-  crawlRules: [
-    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
-    'Disallow: /*?*add-to-cart=',
-    'Disallow: /*?*orderby=',
-    'Disallow: /*?*product_order=',
-    'Disallow: /*?*product_count=',
-    'Disallow: /*?*product_view=',
-    'Disallow: /*?*filter_',
-    'Disallow: /*?*query_type_',
-    'Disallow: /*?*rating_filter=',
-    'Disallow: /*?*min_price=',
-    'Disallow: /*?*max_price=',
-    'Disallow: /*?*yith_wcan=',
-  ],
+  /** Lines for robots.txt in addition to the ones in crawlers.js, or null to leave the file as it is */
+  crawlRules: [],
 };

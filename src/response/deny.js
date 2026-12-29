@@ -6,14 +6,15 @@ import { MESSAGES } from '../config/messages.js';
 
 export async function deny(visit, rule) {
   const { request, url } = visit;
-  const message = messageFor(rule, visit);
-  const reference = 'Ref: ' + /^\w*/.exec(visit.ray)[0];
-  const status = rule.status || (rule.limitPerMinute ? 429 : 403);
   const headers = { 'cache-control': 'no-store' };
   if (rule.redirect) {
     return new Response(null, { status: rule.status || 302, headers: { ...headers, location: rule.redirect(visit) } });
   }
+
+  const status = rule.status || (rule.limitPerMinute ? 429 : 403);
   if (status === 429) headers['retry-after'] = '60';
+  const message = messageFor(rule, visit);
+  const reference = 'Ref: ' + /^\w*/.exec(visit.ray)[0];
   const notice = `<ul class="woocommerce-error" role="alert"><li>${message}<br>${reference}</li></ul>`;
 
   // The checkout page expects status 200 and shows this text above the form

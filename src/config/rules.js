@@ -10,18 +10,16 @@ import { ATTACKS, HARMLESS_HEADERS, isAttack } from '../checks/attack.js';
 import { isResultOfOrder } from '../checks/payment.js';
 import { findLoginPage, hasStaffLogin } from '../checks/staff.js';
 import { isUnusedAction, isUnusedApi, isUnusedForm } from '../checks/unused.js';
-import { LOGIN_PAGE, RESULT_2C2P, STAFF_FILES } from './traffic.js';
+import { KNOWN_HOLES } from './known-holes.js';
+import { BACKGROUND, LOGIN_PAGE, RESULT_2C2P, STAFF_FILES } from './traffic.js';
 import { FORM_ACTIONS } from './visitors.js';
 
-const BACKGROUND = ['*/admin-ajax.php*', '*/admin-post.php*'];
 const REST_API = ['*/wp-json', '*/wp-json/*'];
+const READS = ['GET', 'HEAD', 'OPTIONS', 'QUERY']; // QUERY is like GET, but asks its question in the body
 const PASSWORDS = /pass(word)?\d?(_|$)|pwd/i;
 const USER_NAMES = ['email', 'log', 'login', 'user', 'user_login', 'username'];
 const PERSONAL_DATA = /(^|_)(first_name|last_name|company|city|state|postcode|phone|email)$/;
 const PAGE_FORMS = ['_mc4wp_form_id', '_wpcf7', 'et_pb_contactform_submit*', 'frm_action', 'gform_submit', 'wpforms'];
-const POPUP_SETTINGS =
-  /^(sg_popup_preview_id$|sgpb-(is-preview|type|target|events|conditions|css-editor|html|(should|will|did)(open|close)))/i;
-const ENDS_TEXT = /'(?!(s|t|d|m|re|ll|ve)\b)/i; // an apostrophe that is not in the middle of a word, such as men's
 const RUNS_ON_SERVER =
   /\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|exe|html?|xhtml|svg|js|htaccess|ini)(?!\w)/i;
 
@@ -46,29 +44,7 @@ export const RULES = [
     name: 'form-format',
     match: [{ problem: 'form-format' }, { deepNames: true }, { field: { 'wc-ajax': /[^\w-]/ } }],
   },
-  {
-    name: 'plugin-exploit', // holes that are open on every page. The others are behind unused-action and unused-api.
-    match: [
-      { field: { render_logics: '*' } }, // Avada Builder
-      { field: { '*dynamic_params*': /./ } }, // Avada Builder runs any action of WordPress that is named in it
-      { field: { '*cfdb7_file*': '*' } }, // Contact Form CFDB7: CVE-2026-107652
-      // It also puts names and lists of a form into a command for the database: CVE-2025-4665
-      { body: { _wpcf7: '*' }, field: [[/['"\\]/, '*']] },
-      { body: { _wpcf7: '*' }, field: [[/\[/, ENDS_TEXT]] },
-      { field: [[POPUP_SETTINGS, '*']] }, // Popup Builder: CVE-2023-6000
-      { field: { page: 'postman_*', log_id: '*' } }, // Post SMTP shows the mails of the store: CVE-2025-11833
-      { field: { f_array: '*' } }, // W3 Total Cache shows files of the server: CVE-2026-9282
-      // WP-Optimize takes commands from a sign of life. A page only asks whether the login has ended: CVE-2026-2712
-      { field: { action: 'heartbeat' }, body: [[/^data\[(?!wp-auth-check\])/i, '*']] },
-      { path: BACKGROUND, header: { authorization: 'basic *' } }, // All-in-One WP Migration: CVE-2026-89064
-      { body: { udrpc_message: '*', format: { below: 2 } } }, // All-In-One Security: CVE-2026-96825
-      { query: { loginSocial: '*', action: 'unlink' }, sameSite: false }, // Nextend Social Login: CVE-2025-13737
-      { field: { wpml_sso_token_domain: '*' } }, // WPML, for shops with one domain per language: CVE-2026-76877
-      // WPCode switches all snippets off. Staff do this on their own pages: CVE-2026-101301
-      { field: { 'wpcode-safe-mode': '*' }, not: { path: [STAFF_FILES, LOGIN_PAGE] } },
-      { body: { php_session_upload_progress: '*' } }, // PHP itself: CVE-2026-109619, CVE-2026-115560
-    ],
-  },
+  { name: 'plugin-exploit', match: KNOWN_HOLES },
   { name: 'rest-route', match: { field: { rest_route: '*' } } }, // the REST API through a form or an encoded address
   {
     name: 'user-scan', // collects the names of accounts, to guess their passwords later
@@ -106,7 +82,7 @@ export const RULES = [
     name: 'unused-form', // also comments and trackbacks, which WordPress takes on every site
     match: {
       test: isUnusedForm,
-      not: [{ method: ['GET', 'HEAD', 'OPTIONS'] }, { path: [...BACKGROUND, ...REST_API, '/wp-login.php'] }],
+      not: [{ method: READS }, { path: [...BACKGROUND, ...REST_API, '/wp-login.php'] }],
     },
     // The visitor sees the page again, not an error, because a page can also arrive as a form after a challenge of Cloudflare
     redirect: ({ url }) => url.href,

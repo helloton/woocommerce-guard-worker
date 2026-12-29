@@ -168,8 +168,8 @@ Payment gateways must send forms, so their addresses need a full exception. Ther
 | `example.com` without www | A redirect rule, for `GET` and `HEAD` only, so no payment result is lost    |
 | Filters and sort orders   | Nobody. The Worker asks crawlers in `robots.txt` not to open them           |
 
-The last one matters most. The filters of one category can make thousands of addresses with the same products. The lines
-are in the setting `crawlRules`, and most crawlers follow them within a day or two.
+The last one matters most. The filters of one category can make thousands of addresses with the same products. Most
+crawlers follow the [lines of the Worker](configuration.md#lines-for-crawlers) within a day or two.
 
 ## When the daily quota is used up
 
