@@ -59,7 +59,7 @@ Set this up in the zone of a store before the Worker:
    The last part is for files that customers have sent with a form. The web server often sends pictures and documents
    itself, and then the `.htaccess` file of a plugin protects nothing.
 
-3. **Known holes**: other ports, PHP files outside of wp-admin, backups and settings files, forms and encoded queries for
+3. **Known holes**: other ports, PHP files outside of wp-admin, backups and settings files, forms and commands for
    static folders, and requests that no browser sends:
 
    ```text
@@ -67,11 +67,14 @@ Set this up in the zone of a store before the Worker:
    http.request.uri.path.extension in {"bak" "csv" "env" "log" "sql" "zip"} or
    http.request.uri.path contains "/error_log" or
    ((starts_with(http.request.uri.path, "/wp-content/") or starts_with(http.request.uri.path, "/wp-includes/")) and
-    (http.request.method eq "POST" or http.request.uri.query contains "%" or http.request.uri.query contains "[")) or
+    (http.request.method eq "POST" or
+     ((http.request.uri.query wildcard "*&*=*" or
+       (http.request.uri.query contains "=" and not http.request.uri.query wildcard "ver=*")) and
+      not all(http.request.uri.args.names[*] in {"_" "compress" "fbclid" "gclid" "utm_campaign" "utm_medium" "utm_source" "v" "ver"})))) or
    (http.request.method in {"GET" "HEAD"} and any(http.request.headers["content-length"][*] ne "0")) or
-   (not http.cookie contains "wordpress_logged_in_" and
-    url_decode(http.request.uri, "r") wildcard "*page=postman*" and
-    url_decode(http.request.uri, "r") wildcard "*log_id=*") or
+   (url_decode(http.request.uri, "r") wildcard "*page=postman*" and
+    url_decode(http.request.uri, "r") wildcard "*log_id=*" and
+    not (starts_with(http.request.uri.path, "/wp-admin/") and http.cookie contains "wordpress_logged_in_")) or
    (http.user_agent contains "W3 Total Cache" and not ip.src in $server_ips) or
    (starts_with(http.request.uri.path, "/wp-admin/load-") and len(http.request.uri.query) gt 500 and
     not http.cookie contains "wordpress_logged_in_") or
@@ -82,7 +85,14 @@ Set this up in the zone of a store before the Worker:
    The first line closes the other ports that Cloudflare forwards, such as 8443. The control panel of a web server often
    listens there, and it would answer under the name of the store.
 
-   Requests for static folders do not reach the Worker, so nothing else checks them.
+   Requests for static folders do not reach the Worker, so nothing else checks them. WordPress answers for every file that is
+   missing there, so a command for a plugin would work as on any page. What a page asks for has at most a version, such as
+   `?ver=5.4` or `?x12`. A form, a second value and a first value that is no version are stopped, unless all names are on the
+   list. It holds the marks that apps add to the link of a picture or a PDF, for example `?fbclid=` and `?utm_source=`.
+
+   URL rewrites run before the firewall, so a rule sees the address that they have made. When a transform rule marks pictures
+   for [smaller copies](https://developers.cloudflare.com/images/transform-images/), its mark belongs on the list too, here
+   `compress`. Without it, the rule stops every large picture of the store.
 
    W3 Total Cache shows its secret code to a program with its own name, and only the server itself uses this name.
    The files `load-scripts.php` and `load-styles.php` put many files into one answer for everyone who asks. The login page
@@ -121,8 +131,9 @@ Set this up in the zone of a store before the Worker:
    hour ago could still read every page, but not send the form. The interstitial of Precursor already stops everyone
    without a clearance, also for these forms.
 
-Rules 3 and 4 use functions and the port, so they open only in the expression editor. Try a new pattern on names of ads
-and on real searches first: `*union*select*` would also stop an ad named "Reunion, selected bags".
+Rules 3 and 4 use functions and the port, so they open only in the expression editor. Write one condition per line there.
+The editor keeps the lines, and a line break counts like a space. Try a new pattern on names of ads and on real searches
+first: `*union*select*` would also stop an ad named "Reunion, selected bags".
 
 The one **rate limit** of the Free plan can look at the path, but not at the query. Use it for the pages with logins,
 orders and forms. The Worker counts what only the query or a form shows, such as payment results at `?wc-api=`.
@@ -145,6 +156,29 @@ Its visitors have no account, and usually no page sends a background request. So
 - Do not write the list of allowed forms here. After a challenge, a page can arrive with the method `POST`, and only the
   Worker can lead such a visitor back to the page. This is the setting
   [`visitorForms`](configuration.md#a-site-without-woocommerce).
+
+## Search for assistants
+
+With **Search for Agents**, Cloudflare keeps an index of the pages and answers questions of AI assistants at
+`/.well-known/search`. An assistant then needs one request instead of many page views. Each question counts for the quota of
+AI Search, so only assistants that Cloudflare knows may ask, and rule 1 has already stopped the unwanted ones:
+
+```text
+starts_with(http.request.uri.path, "/.well-known/search") and not cf.client.bot
+```
+
+These settings make it work:
+
+- The crawler that fills the index calls itself `Cloudflare-AI-Search-External`, and Cloudflare counts it as an
+  `AI Crawler`. So it needs an exception in both conditions of rule 1 and in the browser check. It only reads sites of its
+  own account.
+- Choose **Discover** for the way it finds pages. With **Sitemap** it comes as a program that Cloudflare does not know.
+- A question can also come with the method `QUERY`. Leave it open for this address when rule 3 closes unusual methods.
+- The rate limit covers `/.well-known/`, so one address cannot use up the quota.
+- Set the keyword match mode to **OR**. With **AND**, a question finds nothing unless every word is on the page. Choose
+  **Character Trigram** for languages that write without spaces, such as Thai and Chinese.
+- Let content selectors keep only the main part of a page, for a product `.entry-summary`. Menus, galleries and related
+  products push the answer out of the results and also count for the quota.
 
 ## Exceptions to the browser check
 
