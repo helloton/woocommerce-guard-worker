@@ -142,4 +142,15 @@ describe('a form that the site does not have', () => {
     await expectPass('/?a=1', { method, env });
     expect(log.warnings).toEqual([]);
   });
+
+  it('does not mean a question with the method QUERY, which only reads, like a page view', async () => {
+    const question = { method: 'QUERY', raw: 'Which wallet (with RFID) is thin?', type: 'text/plain', env };
+    await expectPass('/.well-known/search', question);
+    await expectPass('/.well-known/search', {
+      method: 'QUERY',
+      json: { q: '\u0e01\u0e23\u0e30\u0e40\u0e1b\u0e4b\u0e32' },
+      env,
+    });
+    await expectStop('sql-injection', '/.well-known/search', { ...question, raw: "1' union select 1" });
+  });
 });

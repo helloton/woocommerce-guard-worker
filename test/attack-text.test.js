@@ -223,3 +223,31 @@ describe('attack text is stopped', () => {
     await expectStop('script-injection', '/', { raw: raw + '<script>', type: 'application/json', headers });
   });
 });
+
+describe('text that a plugin would run', () => {
+  it.each([
+    '[acf field="user_email" post_id="user_1"]',
+    '[acf field=user_email post_id=user_1]',
+    "x [wpcode id='5']",
+    '[contact-form-7 id="5" title="x"]',
+    '[user_list role=administrator]',
+    '[embed width="1"]http://192.0.2.1/[/embed]',
+    '&#91;fusion_text a="1"&#93;',
+    '[fusion_toc render_logics="W3s="]',
+    '{"a":{"render_logics":"W3s="}}',
+    '{action_hook,action_name:wp_scheduled_delete}',
+    '{ action , wp_scheduled_delete }',
+    'Ann {user_meta,user_id:1,field:billing_email}',
+    '{shortcode,x}',
+    '{post_custom_field,x}',
+    '{acf_text,field:x}',
+    '{woo_order_billing_phone,order_id:5}',
+    '&#123;action_hook,x&#125;',
+  ])('%s', async (text) => {
+    await expectStop('shortcode-injection', '/?type=x&recaptcha_error=' + encodeURIComponent(text));
+    await expectStop('shortcode-injection', AJAX, { form: { action: ACTION, 'args[link_target]': text }, headers });
+    // Avada sends its form inside of one field
+    const formData = new URLSearchParams({ name: text, message: 'hello' }).toString();
+    await expectStop('shortcode-injection', AJAX, { form: { action: 'fusion_form_submit_ajax', formData }, headers });
+  });
+});

@@ -73,6 +73,7 @@ describe('a link from outside that gives a command to wp-admin', () => {
       STORE + '/wp-%7Badmin/admin.php?page=avada-plugins',
     ],
     ['background request', STORE + AJAX + '?action=a', STORE + '/wp-admin/'],
+    ['background request in another folder', STORE + '/blog' + AJAX + '?action=a', STORE + '/wp-admin/'],
     ['login page in the login page', STORE + LOGIN + encode(INSTALL), STORE + LOGIN + encode(STORE + PLUGINS)],
   ])('cannot hide in the address behind the login page: %s', async (_, target, page) => {
     const path = `/wp-login.php?reauth=1&redirect_to=${encode(target)}`;
